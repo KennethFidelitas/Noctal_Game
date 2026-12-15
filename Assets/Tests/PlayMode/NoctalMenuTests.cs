@@ -10,11 +10,13 @@ public class NoctalMenuTests
 {
     NoctalMenu Menu => Object.FindObjectOfType<NoctalMenu>();
     int room, form;
+    string scene;
     float music;
 
     [SetUp]
     public void Backup()
     {
+        scene = PlayerPrefs.GetString("Noctal.Scene", "");
         room = PlayerPrefs.GetInt("Noctal.Room", -1);
         form = PlayerPrefs.GetInt("Noctal.Anima", -1);
         music = NoctalSettings.Music;
@@ -25,6 +27,7 @@ public class NoctalMenuTests
     public void Restore()
     {
         Time.timeScale = 1;
+        if (scene == "") PlayerPrefs.DeleteKey("Noctal.Scene"); else PlayerPrefs.SetString("Noctal.Scene", scene);
         if (room < 0) PlayerPrefs.DeleteKey("Noctal.Room"); else PlayerPrefs.SetInt("Noctal.Room", room);
         if (form < 0) PlayerPrefs.DeleteKey("Noctal.Anima"); else PlayerPrefs.SetInt("Noctal.Anima", form);
         NoctalSettings.Adjust(0, Mathf.RoundToInt((music-NoctalSettings.Music)*20));

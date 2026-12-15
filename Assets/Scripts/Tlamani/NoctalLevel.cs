@@ -49,10 +49,11 @@ namespace Noctal
             if (player == null || Paused || Won || player.GetComponent<TlamaniVitals>().IsDead) return;
             int previous = Room;
             Room = 0; for (int i = 1; i < roomStarts.Length; i++) if (player.transform.position.x >= roomStarts[i]) Room = i;
-            if (gameObject.scene.name == NoctalCampaign.Entry && (Room != previous || savedForm != abilities.PumaUnlocked))
+            if ((gameObject.scene.name == NoctalCampaign.Entry || NoctalCampaign.SkipTitle) &&
+                (Room != previous || savedForm != abilities.PumaUnlocked))
             {
                 savedForm = abilities.PumaUnlocked;
-                NoctalCampaign.Save(Room, savedForm);
+                NoctalCampaign.Save(gameObject.scene.name, Room, savedForm);
             }
             if (player.transform.position.y < -4 && !player.GetComponent<TlamaniVitals>().IsDead)
             {
