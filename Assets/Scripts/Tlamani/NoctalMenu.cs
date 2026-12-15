@@ -22,23 +22,26 @@ namespace Noctal
         Vector2Int lastAxis;
         bool CanSelect(int i) => Current != Page.Main || i != 1 || NoctalCampaign.HasSave;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Listen()
+        [SerializeField] GameObject titlePreview;
+
+        // Play desde el editor puede cargar la escena inicial en modo aditivo.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void CheckInitialScene()
         {
-            SceneManager.sceneLoaded -= Attach;
-            SceneManager.sceneLoaded += Attach;
+            if (SceneManager.GetActiveScene().name == "MainMenu" || NoctalLevel.Instance != null)
+                EnsureLoaded();
         }
 
-        static void Attach(Scene scene, LoadSceneMode mode)
+        internal static void EnsureLoaded()
         {
-            if (mode != LoadSceneMode.Single) return;
-            if (scene.name != "MainMenu" && NoctalLevel.Instance == null) return;
+            if (active != null) return;
             new GameObject("Noctal UI", typeof(RectTransform)).AddComponent<NoctalMenu>();
         }
 
         void Awake()
         {
             active = this;
+            if (titlePreview != null) titlePreview.SetActive(false);
             level = NoctalLevel.Instance;
             view = gameObject.AddComponent<NoctalMenuView>();
             if (level != null)

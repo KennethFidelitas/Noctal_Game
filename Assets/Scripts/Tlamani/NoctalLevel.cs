@@ -34,6 +34,7 @@ namespace Noctal
         private void Start()
         {
             abilities = player.GetComponent<TlamaniAbilities>();
+            NoctalMenu.EnsureLoaded();
             NoctalCampaign.Restore(this);
         }
         internal void RestoreRoom(int room, bool unlocked)

@@ -234,13 +234,16 @@ namespace Noctal
                     Rows(-226,"VOLVER");
                     break;
                 case Page.Credits:
-                    Art("Isotipo",skin.emblem,0,210,164,164);
-                    Label("CRÉDITOS",88,32,Gold);
-                    Label("Diseño, arte y desarrollo",17,16,Jade);
-                    Label("Equipo Noctal",-20,20,Cream);
-                    Label("Música y efectos   Noctal CC0",-92,16,Cream);
-                    Label("Tipografía   Press Start 2P",-132,16,Cream);
-                    Rows(-226,"VOLVER");
+                    Art("Isotipo",skin.emblem,0,276,132,132);
+                    Label("CRÉDITOS",168,32,Gold);
+                    Label("Diseño, arte y desarrollo",107,16,Jade);
+                    Label("Equipo Noctal",60,20,Cream);
+                    Label("Diseñador y animador",6,16,Jade);
+                    Label("Alejandro Benavides Díaz",-41,20,Cream);
+                    Label("Instagram  @alyco152",-88,16,Gold);
+                    Label("Música y efectos   Noctal CC0",-144,16,Cream);
+                    Label("Tipografía   Press Start 2P",-188,16,Cream);
+                    Rows(-271,"VOLVER");
                     break;
                 case Page.Confirm:
                     Label("NUEVA PARTIDA",162,30,Gold);
