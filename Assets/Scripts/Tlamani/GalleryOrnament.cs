@@ -1,0 +1,22 @@
+using UnityEngine;
+
+namespace Noctal
+{
+    [RequireComponent(typeof(SpriteRenderer))]
+    public sealed class GalleryOrnament : MonoBehaviour
+    {
+        [SerializeField] private Sprite[] frames;
+        [SerializeField, Min(0.1f)] private float framesPerSecond = 8f;
+        [SerializeField, Range(0f, 1f)] private float phase;
+        private SpriteRenderer art;
+
+        private void Awake() => art = GetComponent<SpriteRenderer>();
+
+        private void Update()
+        {
+            if (frames == null || frames.Length == 0) return;
+            int frame = Mathf.FloorToInt(Time.time * framesPerSecond + phase * frames.Length);
+            art.sprite = frames[frame % frames.Length];
+        }
+    }
+}

@@ -6,6 +6,13 @@ namespace Noctal
     public sealed class TlamaniVisual : MonoBehaviour
     {
         [SerializeField] private Sprite[] idle, walk, jump, dash, attack;
+        public Sprite Portrait => idle != null && idle.Length > 0 ? idle[0] : null;
+        [SerializeField] private Sprite[] jaguarIdle, jaguarAttack, jaguarMove, jaguarAir, jaguarDeath, formAura;
+        public bool HasJaguarArt => jaguarMove != null && jaguarMove.Length == 4;
+        private SpriteRenderer aura;
+        private bool lastForm;
+        private float changeTime = float.NegativeInfinity;
+        private float deathElapsed;
         private SpriteRenderer visual;
         private TlamaniMotor motor;
         private Sprite[] previous;
@@ -23,9 +30,60 @@ namespace Noctal
         private void Awake() { visual = GetComponent<SpriteRenderer>(); motor = GetComponent<TlamaniMotor>(); abilities = GetComponent<TlamaniAbilities>(); vitals = GetComponent<TlamaniVitals>(); }
         private void LateUpdate()
         {
+            if (abilities != null && HasJaguarArt)
+            {
+                bool jaguar = abilities.IsPuma;
+                if (lastForm != jaguar)
+                {
+                    changeTime = Time.time;
+                    lastForm = jaguar;
+                }
+                float age = Time.time - changeTime;
+                bool transitioning = age < .4f && !vitals.IsDead;
+                if (transitioning)
+                {
+                    if (aura == null)
+                    {
+                        aura = new GameObject("Aura del jaguar").AddComponent<SpriteRenderer>();
+                        aura.transform.SetParent(transform, false);
+                        aura.sharedMaterial = visual.sharedMaterial;
+                        aura.sortingLayerID = visual.sortingLayerID;
+                        aura.sortingOrder = visual.sortingOrder + 1;
+                        aura.transform.localScale = Vector3.one * 1.6f;
+                    }
+                    aura.enabled = true;
+                    aura.sprite = formAura[Mathf.Clamp((int)(age * 10f), 0, 3)];
+                }
+                else if (aura != null) aura.enabled = false;
+
+                bool showJaguar = transitioning && age < .2f ? !jaguar : jaguar;
+                if (!vitals.IsDead) deathElapsed = 0f;
+                if (showJaguar)
+                {
+                    if (lightPose != null) lightPose.gameObject.SetActive(false);
+                    visual.enabled = true;
+                    visual.flipX = motor.Facing < 0;
+                    visual.color = Color.white;
+                    if (vitals.IsDead)
+                    {
+                        visual.sprite = jaguarDeath[Mathf.Min(3, (int)(deathElapsed * 8f))];
+                        deathElapsed += Time.deltaTime;
+                    }
+                    else if (abilities.IsAttacking)
+                    {
+                        int frame = Mathf.Min(jaguarAttack.Length - 1, Mathf.FloorToInt(abilities.AttackProgress * jaguarAttack.Length));
+                        visual.sprite = jaguarAttack[frame];
+                    }
+                    else if (motor.IsWallSliding) visual.sprite = jaguarAir[3];
+                    else if (!motor.IsGrounded) visual.sprite = jaguarAir[motor.Velocity.y > 2f ? 0 : motor.Velocity.y < -2f ? 2 : 1];
+                    else if (Mathf.Abs(motor.Velocity.x) > .15f) visual.sprite = jaguarMove[(int)(Time.time * 10f) % jaguarMove.Length];
+                    else visual.sprite = jaguarIdle[(int)(Time.time * 5f) % jaguarIdle.Length];
+                    return;
+                }
+            }
             bool channelPose = abilities != null && !abilities.IsPuma && abilities.LightPoseProgress > 0
                 && attack != null && attack.Length >= 5 && !abilities.IsAttacking;
-            visual.enabled = !channelPose && (abilities == null || !abilities.IsPuma);
+            visual.enabled = !channelPose && (abilities == null || !abilities.IsPuma || HasJaguarArt);
             Sprite[] frames = abilities != null && abilities.IsAttacking && attack != null && attack.Length > 0 ? attack : motor.IsDashing ? dash : !motor.IsGrounded ? jump : Mathf.Abs(motor.Velocity.x) > 0.15f ? walk : idle;
             if (frames != previous) { elapsed = 0f; previous = frames; }
             elapsed += Time.deltaTime;
@@ -40,10 +98,10 @@ namespace Noctal
                 lightPose.localScale = new Vector3(motor.Facing, 1, 1);
                 float progress = abilities.LightPoseProgress;
                 // Preparar -> elevar -> apuntar. Se omite el arco de impacto
-                // de la animación de ataque: canalizar luz no ejecuta un golpe.
+                // de la animaciÃ³n de ataque: canalizar luz no ejecuta un golpe.
                 int frame = progress < .18f ? 0 : progress < .45f ? 1 : progress < .72f ? 2 : 4;
                 SetSlice(upperBody, attack[frame], true);
-                // La hoja original dibuja también el arma junto a las piernas.
+                // La hoja original dibuja tambiÃ©n el arma junto a las piernas.
                 // Usar su recorte de piernas evita mostrar una segunda espada.
                 Sprite legs = walk != null && walk.Length > 0
                     ? walk[motor.IsGrounded ? (Mathf.Abs(motor.Velocity.x) > .15f ? Mathf.FloorToInt(elapsed * 10) % walk.Length : 0) : Mathf.Min(4,walk.Length-1)]
@@ -56,7 +114,7 @@ namespace Noctal
         private void EnsureLightPose()
         {
             if (lightPose != null) return;
-            lightPose = new GameObject("Postura de canalización").transform; lightPose.SetParent(transform, false);
+            lightPose = new GameObject("Postura de canalizaciÃ³n").transform; lightPose.SetParent(transform, false);
             upperBody = BodyPart("Torso y espada"); lowerBody = BodyPart("Piernas en movimiento");
         }
         private SpriteRenderer BodyPart(string label)
@@ -96,7 +154,7 @@ namespace Noctal
             {
                 float left = Mathf.Max(22, Mathf.Floor(22 + (y-10) * .7f));
                 int n = points.Count;
-                // OverrideGeometry recibe píxeles del rect, no unidades de mundo.
+                // OverrideGeometry recibe pÃ­xeles del rect, no unidades de mundo.
                 points.Add(new Vector2(left,y)); points.Add(new Vector2(left,y+1));
                 points.Add(new Vector2(sprite.rect.width,y+1)); points.Add(new Vector2(sprite.rect.width,y));
                 triangles.AddRange(new[] {(ushort)n,(ushort)(n+1),(ushort)(n+2),(ushort)n,(ushort)(n+2),(ushort)(n+3)});

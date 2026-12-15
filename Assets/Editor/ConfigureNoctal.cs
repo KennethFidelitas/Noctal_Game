@@ -103,7 +103,6 @@ public static class ConfigureNoctal
         var coreCollider = core.AddComponent<BoxCollider2D>(); coreCollider.isTrigger = true; coreCollider.size = new Vector2(2,2); coreCollider.offset = Vector2.up;
         var tenebris = core.AddComponent<NoctalLightTarget>(); tenebris.kind = NoctalLightTarget.TargetKind.Tenebris; tenebris.exposureRequired = 1;
         CreateHud(health,level,camera);
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath,true), new EditorBuildSettingsScene("Assets/Scenes/Entrada_Pasillo.unity",true), new EditorBuildSettingsScene("Assets/Scenes/Intro.unity",true) };
         EditorSceneManager.SaveScene(scene,ScenePath); AssetDatabase.SaveAssets();
         Debug.Log("NOCTAL_GDD_CONFIGURED: siete mecanicas, cinco salas conectadas, cuatro enemigos y Llanthu.");
     }

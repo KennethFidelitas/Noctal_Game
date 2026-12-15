@@ -31,6 +31,9 @@ namespace Noctal
         private float horizontal, coyoteRemaining, jumpRemaining, dashRemaining, cooldownRemaining;
         private int dashDirection = 1;
         private bool dashRequested, dashSpentInAir, jumpReleased, dashActive;
+        public bool CanCling { get; set; }
+        public bool IsWallSliding { get; private set; }
+        private float wallPushRemaining;
         private const float Skin = 0.015f;
         public bool IsGrounded { get; private set; }
         public bool IsDashing => dashActive;
@@ -66,6 +69,7 @@ namespace Noctal
             horizontal = jumpRemaining = 0f;
             dashRequested = jumpReleased = false;
         }
+        private float stepDistance, airTime;
         private void FixedUpdate()
         {
             if (body.position.y < killY) { Respawn(); return; }
@@ -80,12 +84,27 @@ namespace Noctal
                 body.velocity = new Vector2(horizontal * speed * MoveMultiplier, body.velocity.y);
             }
             cooldownRemaining = Mathf.Max(0f, cooldownRemaining - dt);
+            IsWallSliding = false;
+            wallPushRemaining = CanCling ? Mathf.Max(0f, wallPushRemaining - dt) : 0f;
             IsGrounded = CheckGround();
+            if (!IsGrounded) airTime += dt;
+            else
+            {
+                if (airTime > .15f) NoctalAudio.Play("Land", .42f);
+                airTime = 0;
+                if (!IsDashing) stepDistance += Mathf.Abs(body.velocity.x) * dt;
+                if (stepDistance >= 1.55f)
+                {
+                    stepDistance = 0;
+                    NoctalAudio.Play("Step", CanCling ? .14f : .23f);
+                }
+            }
             if (IsGrounded && !IsDashing) { coyoteRemaining = coyoteTime; dashSpentInAir = false; }
             else coyoteRemaining = Mathf.Max(0f, coyoteRemaining - dt);
-            if (!IsDashing && Mathf.Abs(horizontal) > 0.01f) Facing = horizontal > 0f ? 1 : -1;
+            if (!IsDashing && wallPushRemaining <= 0f && Mathf.Abs(horizontal) > 0.01f) Facing = horizontal > 0f ? 1 : -1;
             if (dashRequested && CanDash)
             {
+                NoctalAudio.Play("Dash");
                 dashActive = true;
                 dashRemaining = dashDuration;
                 cooldownRemaining = dashCooldown;
@@ -115,10 +134,35 @@ namespace Noctal
             {
                 body.gravityScale = gravityScale;
                 Vector2 velocity = body.velocity;
-                velocity.x = Mathf.MoveTowards(velocity.x, horizontal * speed * MoveMultiplier, acceleration * dt);
+                if (wallPushRemaining <= 0f) velocity.x = Mathf.MoveTowards(velocity.x, horizontal * speed * MoveMultiplier, acceleration * dt);
+                if (CanCling && !IsGrounded && wallPushRemaining <= 0f && Mathf.Abs(horizontal) > .1f)
+                {
+                    int side = horizontal > 0 ? 1 : -1;
+                    int count = body.Cast(Vector2.right * side, filter, hits, .045f);
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (hits[i].normal.x * side > -.85f) continue;
+                        if (jumpRemaining > 0f)
+                        {
+                            Facing = -side;
+                            velocity.x = Facing * speed * MoveMultiplier;
+                            velocity.y = jumpSpeed * JumpMultiplier;
+                            NoctalAudio.Play("Jump", .42f);
+                            wallPushRemaining = .16f;
+                            jumpRemaining = coyoteRemaining = 0f;
+                        }
+                        else if (velocity.y <= 0f)
+                        {
+                            IsWallSliding = true;
+                            velocity.y = Mathf.Max(velocity.y, -1f);
+                        }
+                        break;
+                    }
+                }
                 if (jumpRemaining > 0f && coyoteRemaining > 0f)
                 {
                     velocity.y = jumpSpeed * JumpMultiplier;
+                    NoctalAudio.Play("Jump", .42f);
                     jumpRemaining = coyoteRemaining = 0f;
                     IsGrounded = false;
                 }
@@ -140,18 +184,23 @@ namespace Noctal
         public void RespawnAt(Vector2 position)
         {
             ClearInput();
+            wallPushRemaining = 0f; IsWallSliding = false;
             dashRemaining = cooldownRemaining = coyoteRemaining = 0f;
             dashActive = false;
             dashSpentInAir = IsGrounded = false;
             body.gravityScale = gravityScale;
             body.velocity = Vector2.zero;
             body.angularVelocity = 0f;
+            airTime = stepDistance = 0;
+            // Sincroniza también la representación interpolada al salir de la pausa.
+            transform.position = position;
             body.position = position;
             body.WakeUp();
         }
         private void OnDisable()
         {
             ClearInput();
+            wallPushRemaining = 0f; IsWallSliding = false;
             dashRemaining = cooldownRemaining = coyoteRemaining = 0f;
             dashActive = false;
             dashSpentInAir = IsGrounded = false;

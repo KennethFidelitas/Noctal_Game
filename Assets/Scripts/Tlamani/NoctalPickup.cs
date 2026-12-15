@@ -22,6 +22,7 @@ namespace Noctal
             if (consumed || player == null || player.GetComponent<TlamaniVitals>().IsDead) return false;
             if (kind == PickupKind.Energy && player.Energy >= player.MaximumEnergy) return false;
             if (kind == PickupKind.Health && player.GetComponent<TlamaniVitals>().Health >= player.GetComponent<TlamaniVitals>().MaximumHealth) return false;
+            NoctalAudio.Play(kind.ToString());
             consumed = true; availableAt = Time.time + rechargeSeconds;
             if (kind == PickupKind.Anima) player.UnlockPuma();
             else if (kind == PickupKind.Health) player.GetComponent<TlamaniVitals>().Heal(Mathf.RoundToInt(amount));

@@ -3,7 +3,7 @@ namespace Noctal
 {
     public sealed class NoctalLightTarget : MonoBehaviour
     {
-        public enum TargetKind { Shadow, Mechanism, Tenebris }
+        public enum TargetKind { Shadow, Mechanism, Tenebris, GalleryExit }
         public TargetKind kind;
         public GameObject gate;
         public float exposureRequired = 0.55f;
@@ -16,9 +16,11 @@ namespace Noctal
             if (Time.time - lastLight > 0.1f) exposure = 0;
             lastLight = Time.time; exposure += dt;
             if (exposure < exposureRequired) return;
+            if (kind == TargetKind.Shadow) NoctalAudio.Play("Mist");
+            if (kind == TargetKind.Mechanism) NoctalAudio.Play("Unseal");
             Activated = true;
             if (gate != null) gate.SetActive(false);
-            if (kind == TargetKind.Tenebris) NoctalLevel.Instance.Complete();
+            if (kind == TargetKind.Tenebris || kind == TargetKind.GalleryExit) NoctalLevel.Instance.Complete();
             if (kind == TargetKind.Shadow) gameObject.SetActive(false);
             else { var glyph = GetComponent<NoctalGlyph>(); if (glyph != null) glyph.Tint(Color.cyan); }
         }

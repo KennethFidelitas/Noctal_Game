@@ -1,28 +1,11 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.SceneManagement;
+using Noctal;
 
+// Compatibilidad con los eventos de la escena GameOver anterior.
 public class Menucontroller : MonoBehaviour
 {
-    public void NuevaPartida()
-    {
-        SceneManager.LoadScene("Intro");
-    }
-
-    public void Salir()
-    {
-        Application.Quit();
-        Debug.Log("Saliendo del juego...");
-    }
-
-    public void Reintentar()
-    {
-        SceneManager.LoadScene("Intro");
-    }
-
-    public void VolverAlMenu()
-    {
-        SceneManager.LoadScene("MainMenu");
-    }
+    public void NuevaPartida() => NoctalCampaign.StartGame(false);
+    public void Salir() => Application.Quit();
+    public void Reintentar() => NoctalCampaign.StartGame(NoctalCampaign.HasSave);
+    public void VolverAlMenu() => NoctalCampaign.ReturnToMenu();
 }

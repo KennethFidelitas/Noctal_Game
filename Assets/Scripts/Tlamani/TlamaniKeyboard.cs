@@ -10,6 +10,7 @@ namespace Noctal
         private void Awake() { motor = GetComponent<TlamaniMotor>(); abilities = GetComponent<TlamaniAbilities>(); vitals = GetComponent<TlamaniVitals>(); }
         private void Update()
         {
+            if (NoctalMenu.BlocksGameplay) return;
             if (Input.GetKeyDown(KeyCode.R))
             {
                 if (NoctalLevel.Instance != null) NoctalLevel.Instance.Retry();
@@ -18,7 +19,6 @@ namespace Noctal
             }
             if (NoctalLevel.Instance != null)
             {
-                if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton7)) NoctalLevel.Instance.TogglePause();
                 if (NoctalLevel.Instance.Paused || NoctalLevel.Instance.Won) return;
             }
             if (vitals != null && vitals.IsDead) return;

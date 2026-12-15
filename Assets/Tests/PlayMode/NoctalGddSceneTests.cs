@@ -79,7 +79,10 @@ public class NoctalGddSceneTests
         level.Retry(); yield return Steps(3); Assert.That(boss.Health,Is.EqualTo(18)); Assert.That(level.Won,Is.False);
         Assert.That(motor.GetComponent<TlamaniVitals>().Health,Is.EqualTo(6));
         yield return Steps(50);
-        motor.RespawnAt(new Vector2(90,-5)); yield return Steps(3); Assert.That(motor.GetComponent<TlamaniVitals>().IsDead,Is.True);
+        motor.RespawnAt(new Vector2(90,-5));
+        // Game Over detiene los pasos de físicas al morir.
+        yield return null; yield return null;
+        Assert.That(motor.GetComponent<TlamaniVitals>().IsDead,Is.True);
     }
     public static void Capture(string name)
     {

@@ -57,6 +57,7 @@ namespace Noctal
         {
             if (vitals.IsDead || cooldown > 0 || Time.timeScale == 0 || motor.IsDashing) return false;
             lightHeld = false; IsLighting = false; LightPoseProgress = 0;
+            NoctalAudio.Play(IsPuma ? "Claw" : "Blade");
             attackRemaining = attackDuration; cooldown = attackCooldown; struck.Clear();
             return true;
         }
@@ -65,7 +66,7 @@ namespace Noctal
         public void UnlockPuma()
         {
             PumaUnlocked = true;
-            Notify("ANIMA DESPERTADA  ·  Q: forma de puma. Más velocidad, salto y garras.");
+            Notify("ANIMA DESPERTADA  ·  Q: forma de jaguar. Sujétate contra una pared y salta para impulsarte.");
         }
         public bool TryTogglePuma()
         {
@@ -74,6 +75,7 @@ namespace Noctal
             if (IsPuma && Physics2D.OverlapCapsule((Vector2)transform.position + humanOffset + Vector2.up * 0.02f,
                 humanSize - Vector2.one * 0.04f, CapsuleDirection2D.Vertical, 0, NoctalLayers.WorldMask) != null)
             { Notify("No hay espacio para recuperar la forma humana."); return false; }
+            NoctalAudio.Play("Morph");
             SetForm(!IsPuma); return true;
         }
         private void SetForm(bool puma)
@@ -85,7 +87,9 @@ namespace Noctal
             capsule.offset = puma ? new Vector2(-0.10f, -0.295f) : humanOffset;
             capsule.direction = puma ? CapsuleDirection2D.Horizontal : CapsuleDirection2D.Vertical;
             motor.MoveMultiplier = puma ? 1.45f : 1f; motor.JumpMultiplier = puma ? 1.15f : 1f;
-            if (pumaVisual != null) pumaVisual.SetActive(puma);
+            motor.CanCling = puma;
+            var art = GetComponent<TlamaniVisual>();
+            if (pumaVisual != null) pumaVisual.SetActive(puma && (art == null || !art.HasJaguarArt));
         }
         private void FixedUpdate()
         {
@@ -98,6 +102,7 @@ namespace Noctal
                 if (AttackProgress >= 0.22f && AttackProgress <= 0.72f) Strike();
             }
             bool preparing = lightHeld && !IsAttacking && Energy > 0;
+            if (preparing && LightPoseProgress == 0) NoctalAudio.Play("Charge", .38f);
             LightPoseProgress = Mathf.MoveTowards(LightPoseProgress, preparing ? 1 : 0,
                 dt / (preparing ? lightPreparation : .14f));
             IsLighting = preparing && LightPoseProgress >= 1;
@@ -107,7 +112,7 @@ namespace Noctal
         }
         private void LateUpdate()
         {
-            if (pumaVisual == null || !IsPuma) return;
+            if (pumaVisual == null || !pumaVisual.activeSelf || !IsPuma) return;
             pumaVisual.transform.localScale = new Vector3(motor.Facing, 1, 1);
             pumaVisual.transform.localPosition = new Vector3(-0.10f, -0.62f + (motor.IsGrounded ? Mathf.Abs(Mathf.Sin(Time.time * 18)) * 0.025f : 0), 0);
             var glyph = pumaVisual.GetComponent<NoctalGlyph>();

@@ -245,3 +245,33 @@ MonoBehaviour:
   - {fileID: 1344382159, guid: 79494b54f2f6c4041b941b906e433392, type: 3}
   - {fileID: 147103753, guid: 79494b54f2f6c4041b941b906e433392, type: 3}
   - {fileID: -1225239676, guid: 79494b54f2f6c4041b941b906e433392, type: 3}
+  jaguarIdle:
+  - {fileID: 21300001, guid: 43fd9d4b6caf4fb89e3e9d591c386707, type: 3}
+  - {fileID: 21300002, guid: 43fd9d4b6caf4fb89e3e9d591c386707, type: 3}
+  - {fileID: 21300003, guid: 43fd9d4b6caf4fb89e3e9d591c386707, type: 3}
+  - {fileID: 21300004, guid: 43fd9d4b6caf4fb89e3e9d591c386707, type: 3}
+  jaguarAttack:
+  - {fileID: 21300001, guid: 54b8d673f6ce49ceaebdc4a96d38b3ac, type: 3}
+  - {fileID: 21300002, guid: 54b8d673f6ce49ceaebdc4a96d38b3ac, type: 3}
+  - {fileID: 21300003, guid: 54b8d673f6ce49ceaebdc4a96d38b3ac, type: 3}
+  - {fileID: 21300004, guid: 54b8d673f6ce49ceaebdc4a96d38b3ac, type: 3}
+  jaguarMove:
+  - {fileID: 21300001, guid: d8dd40b728034d918eda64291919a6a7, type: 3}
+  - {fileID: 21300002, guid: d8dd40b728034d918eda64291919a6a7, type: 3}
+  - {fileID: 21300003, guid: d8dd40b728034d918eda64291919a6a7, type: 3}
+  - {fileID: 21300004, guid: d8dd40b728034d918eda64291919a6a7, type: 3}
+  jaguarAir:
+  - {fileID: 21300001, guid: bfb4732b33cf4c1fba23eff4dd45edd6, type: 3}
+  - {fileID: 21300002, guid: bfb4732b33cf4c1fba23eff4dd45edd6, type: 3}
+  - {fileID: 21300003, guid: bfb4732b33cf4c1fba23eff4dd45edd6, type: 3}
+  - {fileID: 21300004, guid: bfb4732b33cf4c1fba23eff4dd45edd6, type: 3}
+  jaguarDeath:
+  - {fileID: 21300001, guid: 05f21d132a57433ba4bfa1e94ccfd09a, type: 3}
+  - {fileID: 21300002, guid: 05f21d132a57433ba4bfa1e94ccfd09a, type: 3}
+  - {fileID: 21300003, guid: 05f21d132a57433ba4bfa1e94ccfd09a, type: 3}
+  - {fileID: 21300004, guid: 05f21d132a57433ba4bfa1e94ccfd09a, type: 3}
+  formAura:
+  - {fileID: 21300001, guid: d5167db575db4362bf97cf6a5848eb36, type: 3}
+  - {fileID: 21300002, guid: d5167db575db4362bf97cf6a5848eb36, type: 3}
+  - {fileID: 21300003, guid: d5167db575db4362bf97cf6a5848eb36, type: 3}
+  - {fileID: 21300004, guid: d5167db575db4362bf97cf6a5848eb36, type: 3}

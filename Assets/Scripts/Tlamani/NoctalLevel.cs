@@ -17,7 +17,8 @@ namespace Noctal
         private NoctalEnemy[] enemies;
         private NoctalPickup[] pickups;
         private NoctalLightTarget[] lightTargets;
-        private int checkpointRoom;
+        private TlamaniAbilities abilities;
+        private bool savedForm;
         public int Room { get; private set; }
         public bool BossDefeated { get; private set; }
         public bool Won { get; private set; }
@@ -30,20 +31,39 @@ namespace Noctal
             enemies = FindObjectsOfType<NoctalEnemy>(true); pickups = FindObjectsOfType<NoctalPickup>(true);
             lightTargets = FindObjectsOfType<NoctalLightTarget>(true);
         }
+        private void Start()
+        {
+            abilities = player.GetComponent<TlamaniAbilities>();
+            NoctalCampaign.Restore(this);
+        }
+        internal void RestoreRoom(int room, bool unlocked)
+        {
+            Room = Mathf.Clamp(room, 0, roomStarts.Length - 1);
+            if (unlocked) abilities.UnlockPuma();
+            savedForm = unlocked;
+            if (Room > 0) player.RespawnAt(RoomStart);
+        }
+        private Vector2 RoomStart => new Vector2(roomStarts[Room] + 1.5f, 1);
         private void Update()
         {
-            if (player == null) return;
+            if (player == null || Paused || Won || player.GetComponent<TlamaniVitals>().IsDead) return;
+            int previous = Room;
             Room = 0; for (int i = 1; i < roomStarts.Length; i++) if (player.transform.position.x >= roomStarts[i]) Room = i;
-            checkpointRoom = Mathf.Max(checkpointRoom, Room);
+            if (gameObject.scene.name == NoctalCampaign.Entry && (Room != previous || savedForm != abilities.PumaUnlocked))
+            {
+                savedForm = abilities.PumaUnlocked;
+                NoctalCampaign.Save(Room, savedForm);
+            }
             if (player.transform.position.y < -4 && !player.GetComponent<TlamaniVitals>().IsDead)
             {
                 player.GetComponent<TlamaniVitals>().TakeDamage(99);
-                if (!player.GetComponent<TlamaniVitals>().IsDead) player.RespawnAt(new Vector2(roomStarts[checkpointRoom]+1.5f,1));
+                if (!player.GetComponent<TlamaniVitals>().IsDead) player.RespawnAt(RoomStart);
             }
         }
         public void TogglePause()
         {
             if (Won) return;
+            NoctalAudio.Play(Paused ? "Select" : "Pause");
             Paused = !Paused; Time.timeScale = Paused ? 0 : 1;
             // Sin interpolación durante la pausa, la imagen conserva la posición
             // del último paso de físicas en lugar de retroceder al anterior.
@@ -55,11 +75,17 @@ namespace Noctal
         public void DefeatBoss()
         {
             BossDefeated = true;
+            if (boss != null && boss.kind == NoctalEnemy.EnemyKind.Xolopitemac)
+            {
+                Complete();
+                return;
+            }
             player.GetComponent<TlamaniAbilities>().AddEnergy(100);
             player.GetComponent<TlamaniAbilities>().Notify("Llanthu derrotado. Usa la luz sobre Tenebris para purificar el templo.");
         }
         public void Complete()
         {
+            NoctalAudio.Play("Victory");
             Won = true; player.ClearInput(); player.GetComponent<TlamaniAbilities>().CancelActions();
             foreach (var projectile in FindObjectsOfType<NoctalProjectile>()) Destroy(projectile.gameObject);
             player.enabled = false;
@@ -67,6 +93,7 @@ namespace Noctal
         }
         public void Retry()
         {
+            NoctalAudio.Play("Select");
             Time.timeScale = 1; Paused = Won = BossDefeated = false;
             player.GetComponent<Rigidbody2D>().interpolation = RigidbodyInterpolation2D.Interpolate;
             foreach (var projectile in FindObjectsOfType<NoctalProjectile>()) Destroy(projectile.gameObject);
@@ -74,7 +101,7 @@ namespace Noctal
             foreach (var pickup in pickups) pickup.ResetPickup();
             foreach (var receiver in lightTargets) receiver.ResetTarget();
             player.GetComponent<TlamaniVitals>().Restore(); player.GetComponent<TlamaniAbilities>().ResetForRetry();
-            player.RespawnAt(new Vector2(roomStarts[checkpointRoom] + 1.5f,1));
+            player.RespawnAt(RoomStart);
         }
         private void OnDestroy() { if (Instance == this) { Instance = null; Time.timeScale = 1; } }
     }

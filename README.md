@@ -5,8 +5,10 @@ Prototipo para **Unity 2022.3.62f3**, basado en «Mecánicas de Juego» del GDD 
 ## Ejecutar
 
 1. Abrir esta carpeta desde Unity Hub con Unity 2022.3.62f3.
-2. Abrir `Assets/Scenes/Mecanicas_Noctal.unity` y presionar **Play**.
-3. Hacer clic en **Game** para que reciba el teclado.
+2. Abrir `Assets/Scenes/MainMenu.unity` y presionar **Play**. La compilación arranca en esta escena.
+3. En **Game**, pulsar una tecla o hacer clic para pasar del título al menú. Usar flechas o W/S, Enter, mando o ratón. En Opciones, ajustar con izquierda/derecha o pulsar la mitad correspondiente del botón. Esc vuelve atrás.
+
+**Nueva partida** abre `V2_Entry`. El guardado local registra la sala actual y el desbloqueo del ánima. **Continuar** y **Reintentar** colocan a Tlamani al inicio de la sala con vida y energía recuperadas. El menú de pausa se abre con Esc o Start. La resolución se aplica en el juego compilado. Unity controla el tamaño de Game en el editor.
 
 | Acción | Control |
 | --- | --- |
@@ -26,7 +28,7 @@ Para canalizar luz, Tlamani prepara la espada y la sostiene horizontalmente. El 
 
 ## Alcance y recursos
 
-Se reutilizan los sprites de Tlamani y los tiles del proyecto. El puma, los cuatro tipos de enemigo y Llanthu tienen **representaciones gráficas provisionales**, hechas con mallas de colores, que el equipo puede sustituir por su arte final. Las cifras de daño, vida y energía son valores de prototipo, ya que el GDD no los especifica. Las otras secciones del GDD, como cinemáticas, música y menús completos, quedan fuera de este entregable de mecánicas.
+Se reutilizan los sprites de Tlamani y los tiles del proyecto. El puma, los cuatro tipos de enemigo y Llanthu tienen **representaciones gráficas provisionales**, hechas con mallas de colores, que el equipo puede sustituir por su arte final. Las cifras de daño, vida y energía son valores de prototipo, ya que el GDD no los especifica. La música, los efectos y la interfaz se cargan en tiempo de ejecución.
 
 `Entrada_Pasillo` e `Intro` conservan el trabajo anterior de movimiento y dash. El recorrido nuevo usa las mecánicas del GDD y es la primera escena de compilación.
 

@@ -5,7 +5,7 @@ namespace Noctal
     [RequireComponent(typeof(Rigidbody2D), typeof(CapsuleCollider2D))]
     public sealed class NoctalEnemy : MonoBehaviour
     {
-        public enum EnemyKind { Apasanka, Pilpintu, Guerrero, Nawi, Llanthu }
+        public enum EnemyKind { Apasanka, Pilpintu, Guerrero, Nawi, Llanthu, Xolopitemac }
         public enum EnemyState { Patrol, Telegraph, Attack, Recover, Dead }
         public EnemyKind kind;
         public int maximumHealth = 3;
@@ -18,22 +18,24 @@ namespace Noctal
         private Rigidbody2D body;
         private CapsuleCollider2D shape;
         private NoctalGlyph glyph;
-        private Vector2 home, lockedTarget, diveDirection;
+        private Xolopitemac finalBoss;
+        private Vector2 home, lockedTarget;
         private float stateRemaining, exposedUntil;
         private int facing = -1, attackNumber;
         private bool initialized;
         public int Health { get; private set; }
         public EnemyState State { get; private set; }
         public bool IsDead => State == EnemyState.Dead;
-        public bool IsExposed => Time.time < exposedUntil;
+        public bool IsExposed => finalBoss != null ? finalBoss.IsVulnerable : Time.time < exposedUntil;
         public bool IsPhaseTwo => kind == EnemyKind.Llanthu && Health <= maximumHealth / 2;
         public int Facing => facing;
-        public bool Guarding => !IsExposed && (kind == EnemyKind.Llanthu || (kind == EnemyKind.Guerrero && State == EnemyState.Patrol));
-        public string DisplayName => kind == EnemyKind.Apasanka ? "APASANKA" : kind == EnemyKind.Pilpintu ? "PILPINTU" :
+        public bool Guarding => !IsExposed && (kind == EnemyKind.Xolopitemac || kind == EnemyKind.Llanthu || (kind == EnemyKind.Guerrero && State == EnemyState.Patrol));
+        public string DisplayName => kind == EnemyKind.Xolopitemac ? "XOLOPITEMAC" : kind == EnemyKind.Apasanka ? "APASANKA" : kind == EnemyKind.Pilpintu ? "PILPINTU" :
             kind == EnemyKind.Guerrero ? "GUERRERO CORRUPTO" : kind == EnemyKind.Nawi ? "ÑAWI" : "LLANTHU";
         private void Awake()
         {
             body = GetComponent<Rigidbody2D>(); shape = GetComponent<CapsuleCollider2D>(); glyph = GetComponentInChildren<NoctalGlyph>();
+            if (kind == EnemyKind.Xolopitemac) finalBoss = GetComponent<Xolopitemac>();
             home = transform.position; initialized = true;
             body.freezeRotation = true; body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             body.gravityScale = kind == EnemyKind.Pilpintu || kind == EnemyKind.Nawi ? 0 : 3;
@@ -41,18 +43,24 @@ namespace Noctal
             ResetActor();
         }
         private void Start() { if (target == null) target = FindObjectOfType<TlamaniVitals>(); }
-        public void ExposeToLight(float seconds) { if (!IsDead) exposedUntil = Time.time + Mathf.Max(0, seconds); }
+        public void ExposeToLight(float seconds) { if (!IsDead && finalBoss == null) exposedUntil = Time.time + Mathf.Max(0, seconds); }
         public bool ReceiveHit(int damage, Vector2 source)
         {
             if (IsDead || damage <= 0) return false;
             bool frontal = (source.x - transform.position.x) * facing >= 0;
-            if (Guarding && (kind == EnemyKind.Llanthu || frontal)) return false;
+            if (Guarding && (kind != EnemyKind.Guerrero || frontal))
+            {
+                NoctalAudio.Play("Guard", .4f);
+                return false;
+            }
             Health = Mathf.Max(0, Health - damage);
+            NoctalAudio.Play(Health == 0 ? "Fallen" : "Hit");
+            if (finalBoss != null && Health > 0) finalBoss.PlayHurt();
             if (Health == 0)
             {
                 State = EnemyState.Dead; body.velocity = Vector2.zero; body.simulated = false; shape.enabled = false;
                 foreach (var renderer in GetComponentsInChildren<Renderer>()) renderer.enabled = false;
-                if (kind == EnemyKind.Llanthu) NoctalLevel.Instance?.DefeatBoss();
+                if (kind == EnemyKind.Llanthu || kind == EnemyKind.Xolopitemac) NoctalLevel.Instance?.DefeatBoss();
             }
             return true;
         }
@@ -62,32 +70,45 @@ namespace Noctal
             Health = maximumHealth; State = EnemyState.Patrol; stateRemaining = 0; exposedUntil = -1; attackNumber = 0;
             body.simulated = true; shape.enabled = true; body.position = home; body.velocity = Vector2.zero; facing = -1;
             foreach (var renderer in GetComponentsInChildren<Renderer>()) renderer.enabled = true;
+            if (finalBoss != null) finalBoss.ResetFight();
             if (aim != null) aim.enabled = false;
         }
         private void FixedUpdate()
         {
-            if (IsDead || !behaviorEnabled) return;
+            if (IsDead || !behaviorEnabled || kind == EnemyKind.Xolopitemac) return;
             float dt = Time.fixedDeltaTime; stateRemaining -= dt;
             if (target == null || target.IsDead)
             { body.velocity = new Vector2(0, body.gravityScale == 0 ? 0 : body.velocity.y); return; }
             Vector2 delta = (Vector2)target.transform.position - body.position;
             float distance = delta.magnitude;
+            if (kind == EnemyKind.Pilpintu)
+            {
+                State = EnemyState.Patrol;
+                bool inRange = distance <= alertRange;
+                Vector2 destination = inRange ? (Vector2)target.transform.position :
+                    home + Vector2.up * (Mathf.Sin(Time.time * 2f) * .3f);
+                body.velocity = Vector2.ClampMagnitude((destination - body.position) * 2f,
+                    IsExposed ? 1.25f : 2.5f);
+                if (inRange)
+                {
+                    facing = delta.x >= 0f ? 1 : -1;
+                    var playerCollider = target.GetComponent<Collider2D>();
+                    if (playerCollider != null && shape.Distance(playerCollider).isOverlapped)
+                        target.TakeDamage(.5f);
+                }
+                if (aim != null) aim.enabled = false;
+                return;
+            }
             if (State == EnemyState.Telegraph && stateRemaining <= 0) BeginAttack();
             else if (State == EnemyState.Attack && stateRemaining <= 0)
-            { State = EnemyState.Recover; stateRemaining = (kind == EnemyKind.Pilpintu ? 1.2f : IsPhaseTwo ? 0.55f : 0.95f) * (IsExposed ? 1.5f : 1); }
+            { State = EnemyState.Recover; stateRemaining = (IsPhaseTwo ? 0.55f : 0.95f) * (IsExposed ? 1.5f : 1); }
             else if (State == EnemyState.Recover && stateRemaining <= 0) State = EnemyState.Patrol;
 
             if (State == EnemyState.Patrol)
             {
                 bool seesPlayer = distance < alertRange && Physics2D.Linecast(body.position, target.transform.position, NoctalLayers.WorldMask).collider == null;
                 if (seesPlayer) facing = delta.x >= 0 ? 1 : -1;
-                if (kind == EnemyKind.Pilpintu)
-                {
-                    Vector2 hover = new Vector2(seesPlayer ? target.transform.position.x : home.x, home.y + Mathf.Sin(Time.time * 2) * .3f);
-                    body.velocity = Vector2.ClampMagnitude((hover - body.position) * 2, IsExposed ? 1.25f : 2.5f);
-                    if (seesPlayer && Mathf.Abs(delta.x) < 1.8f) WindUp();
-                }
-                else if (kind == EnemyKind.Nawi)
+                if (kind == EnemyKind.Nawi)
                 { body.velocity = Vector2.zero; if (seesPlayer) WindUp(); }
                 else if (kind == EnemyKind.Llanthu)
                 { if (seesPlayer) WindUp(); else MoveGround(0); }
@@ -104,7 +125,6 @@ namespace Noctal
             else if (State == EnemyState.Attack)
             {
                 if (kind == EnemyKind.Apasanka) MoveGround(facing * 6);
-                else if (kind == EnemyKind.Pilpintu) body.velocity = diveDirection * (IsExposed ? 4 : 8);
                 else if (kind == EnemyKind.Llanthu) MoveGround(facing * (IsPhaseTwo ? 4 : 2.4f));
                 else MoveGround(0);
                 if ((kind == EnemyKind.Guerrero || kind == EnemyKind.Llanthu) && distance < (kind == EnemyKind.Llanthu ? 2.1f : 1.7f) && delta.x * facing > -0.1f
@@ -116,7 +136,7 @@ namespace Noctal
                 body.velocity = new Vector2(0, body.gravityScale == 0 ? 0 : body.velocity.y);
                 if (aim != null) aim.enabled = false;
             }
-            if ((kind == EnemyKind.Apasanka && State != EnemyState.Recover || kind == EnemyKind.Pilpintu && State == EnemyState.Attack)
+            if ((kind == EnemyKind.Apasanka && State != EnemyState.Recover)
                 && shape.bounds.Intersects(target.GetComponent<Collider2D>().bounds)) target.TakeDamage(1);
         }
         private float PatrolVelocity()
@@ -141,14 +161,15 @@ namespace Noctal
             if (kind == EnemyKind.Llanthu && IsPhaseTwo && attackNumber > 0 && attackNumber % 3 == 0)
                 body.position = new Vector2(home.x + (target.transform.position.x < home.x ? 4 : -4), home.y);
             lockedTarget = target.transform.position;
-            diveDirection = (lockedTarget - body.position).normalized;
             facing = lockedTarget.x >= body.position.x ? 1 : -1;
+            NoctalAudio.Play("Warning", .35f);
             State = EnemyState.Telegraph;
             stateRemaining = (kind == EnemyKind.Apasanka ? .45f : kind == EnemyKind.Nawi ? .9f : IsPhaseTwo ? .55f : .75f) * (IsExposed ? 1.4f : 1);
         }
         private void BeginAttack()
         {
-            State = EnemyState.Attack; stateRemaining = kind == EnemyKind.Pilpintu ? .5f : .38f; attackNumber++;
+            NoctalAudio.Play(kind == EnemyKind.Nawi || kind == EnemyKind.Llanthu ? "Shot" : "Lunge", .46f);
+            State = EnemyState.Attack; stateRemaining = .38f; attackNumber++;
             if (kind == EnemyKind.Nawi)
             {
                 DrawAim(new Color(1,.15f,.5f), .12f);
@@ -190,3 +211,4 @@ namespace Noctal
         }
     }
 }
+
