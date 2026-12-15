@@ -137,7 +137,7 @@ namespace Noctal
         {
             if (Current != Page.Playing || level.Won || vitals.IsDead) return;
             if (!level.Paused) level.TogglePause();
-            Show(Page.Pause);
+            if (level.Paused) Show(Page.Pause);
         }
 
         void Select(int i)
@@ -220,7 +220,7 @@ namespace Noctal
                     else NoctalCampaign.ReturnToMenu();
                     break;
                 case Page.Options:
-                    if (Selected == 4) Back();
+                    if (Selected == 5) Back();
                     else { NoctalSettings.Adjust(Selected, direction); view.RefreshOptions(); }
                     break;
                 default: Back(); break;

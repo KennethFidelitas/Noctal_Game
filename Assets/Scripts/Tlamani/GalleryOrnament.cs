@@ -14,9 +14,10 @@ namespace Noctal
 
         private void Update()
         {
-            if (frames == null || frames.Length == 0) return;
+            if (frames == null || frames.Length == 0 || !art.isVisible) return;
             int frame = Mathf.FloorToInt(Time.time * framesPerSecond + phase * frames.Length);
-            art.sprite = frames[frame % frames.Length];
+            Sprite sprite = frames[frame % frames.Length];
+            if (art.sprite != sprite) art.sprite = sprite;
         }
     }
 }

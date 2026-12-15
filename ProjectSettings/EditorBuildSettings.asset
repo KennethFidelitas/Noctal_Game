@@ -9,10 +9,10 @@ EditorBuildSettings:
     path: Assets/Scenes/MainMenu.unity
     guid: f2fa2486fe035ed4ab3762a3b5d177ae
   - enabled: 1
-    path: Assets/Scenes/V2_Entry.unity
+    path: Assets/Scenes/Entrada_Templo.unity
     guid: aad9e27ed76a6bd439cf1b9ec2330909
   - enabled: 1
-    path: Assets/Scenes/Galería_Luz.unity
+    path: "Assets/Scenes/Galer\xEDa_Luz.unity"
     guid: 6440a3af4f32e224685eef769687a44e
   - enabled: 1
     path: Assets/Scenes/Enemies_Room.unity

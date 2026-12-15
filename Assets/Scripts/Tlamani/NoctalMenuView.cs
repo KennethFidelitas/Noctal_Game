@@ -31,11 +31,16 @@ namespace Noctal
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            brightness = Fill("Brillo", Color.clear, transform);
+        }
+
+        void EnsureMenuAssets()
+        {
+            if (skin != null) return;
             skin = new NoctalMenuSkin();
             normal = ButtonTexture(new Color32(26, 81, 83, 255), Jade, new Color32(11, 39, 53, 255));
             selected = ButtonTexture(Gold, Cream, new Color32(160, 79, 33, 255));
             disabled = ButtonTexture(new Color32(44, 44, 62, 255), new Color32(80, 79, 97, 255), Ink);
-            brightness = Fill("Brillo", Color.clear, transform);
         }
 
         void OnDestroy()
@@ -52,7 +57,7 @@ namespace Noctal
             for (int x = 0; x < w; x++)
             {
                 int i = Mathf.Min(x, w-1-x), j = Mathf.Min(y, h-1-y);
-                int edge = Mathf.Min(i, j, (i+j-4));
+                int edge = Mathf.Min(Mathf.Min(i, j), i+j-4);
                 Color c = edge < 0 ? Color.clear : edge < 1 ? Ink :
                     y < 4 || i == 1 ? shade : y == h-2 || edge == 1 ? light : face;
                 if (y == h-3 && (i >= 6 && i < 12 || i == 14)) c = Color.white;
@@ -113,8 +118,10 @@ namespace Noctal
         {
             foreach (string name in names)
             {
-                bool wide = page == Page.Options && buttons.Count < 4;
-                var b = Art(name, normal, 0, top - buttons.Count * 71, wide ? 540 : 336, 60);
+                bool options = page == Page.Options;
+                bool wide = options && buttons.Count < 5;
+                float spacing = options ? 61 : 71;
+                var b = Art(name, normal, 0, top - buttons.Count * spacing, wide ? 540 : 336, options ? 53 : 60);
                 buttons.Add(b);
                 labels.Add(Label(name, 3, wide ? 16 : 18, Cream, b.transform));
             }
@@ -178,6 +185,7 @@ namespace Noctal
             prompt = null;
             page = next;
             if (page == Page.Playing) return;
+            EnsureMenuAssets();
             panel = Node(next.ToString(),0,0,0,0,transform);
             panel.anchorMin = Vector2.zero;
             panel.anchorMax = Vector2.one;
@@ -219,9 +227,9 @@ namespace Noctal
                     break;
                 case Page.Options:
                     Label("OPCIONES",235,35,Gold);
-                    Rows(128,"Música","Efectos","Resolución","Brillo","VOLVER");
+                    Rows(131,"Música","Efectos","Resolución","Brillo","Pantalla completa","VOLVER");
                     RefreshOptions();
-                    Label("A / D   Ajustar      Esc   Volver",-258,15,Cream);
+                    Label("A / D  Ajustar     Enter  Seleccionar     Esc  Volver",-258,15,Cream);
                     break;
                 case Page.Controls:
                     Label("CONTROLES",232,34,Gold);
@@ -261,6 +269,7 @@ namespace Noctal
             labels[1].text = $"<   EFECTOS      {NoctalSettings.Effects,4:P0}   >";
             labels[2].text = $"< RESOLUCIÓN  {NoctalSettings.ResolutionLabel} >";
             labels[3].text = $"<   BRILLO       {NoctalSettings.Brightness,4:P0}   >";
+            labels[4].text = NoctalSettings.Fullscreen ? "PANTALLA COMPLETA  SÍ" : "PANTALLA COMPLETA  NO";
         }
 
         void LateUpdate()

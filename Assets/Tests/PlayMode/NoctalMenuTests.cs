@@ -36,10 +36,38 @@ public class NoctalMenuTests
 
     static IEnumerator WaitForScene(string name)
     {
-        for (int i = 0; i < 180 && SceneManager.GetActiveScene().name != name; i++) yield return null;
+        float deadline = Time.realtimeSinceStartup + 10f;
+        while (Time.realtimeSinceStartup < deadline && SceneManager.GetActiveScene().name != name)
+            yield return null;
         Assert.AreEqual(name, SceneManager.GetActiveScene().name);
         yield return null;
         yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator CampaignExitsCarryJaguarToFinal()
+    {
+        NoctalCampaign.StartGame(false);
+        yield return WaitForScene(NoctalCampaign.Entry);
+        NoctalLevel.Instance.player.RespawnAt(new Vector2(109.2f, 1f));
+
+        yield return WaitForScene(NoctalCampaign.Gallery);
+        var galleryPlayer = NoctalLevel.Instance.player;
+        var galleryAbilities = galleryPlayer.GetComponent<TlamaniAbilities>();
+        Assert.IsFalse(galleryAbilities.PumaUnlocked);
+        galleryPlayer.RespawnAt(new Vector2(203f, 11f));
+        yield return null;
+        Assert.AreEqual(NoctalCampaign.Gallery, SceneManager.GetActiveScene().name);
+
+        galleryAbilities.UnlockPuma(false);
+        yield return WaitForScene(NoctalCampaign.Enemies);
+        var enemiesPlayer = NoctalLevel.Instance.player;
+        Assert.IsTrue(enemiesPlayer.GetComponent<TlamaniAbilities>().PumaUnlocked);
+        enemiesPlayer.RespawnAt(new Vector2(203f, 11f));
+
+        yield return WaitForScene(NoctalCampaign.Final);
+        var finalAbilities = NoctalLevel.Instance.player.GetComponent<TlamaniAbilities>();
+        Assert.IsFalse(finalAbilities.TryTogglePuma());
     }
 
     [UnityTest]
@@ -67,7 +95,7 @@ public class NoctalMenuTests
         Menu.Navigate(-1);
         Menu.Navigate(-1);
         Menu.Activate();
-        yield return WaitForScene("V2_Entry");
+        yield return WaitForScene(NoctalCampaign.Entry);
         Assert.IsTrue(NoctalCampaign.HasSave);
         var level = NoctalLevel.Instance;
         Menu.Pause();
@@ -109,7 +137,7 @@ public class NoctalMenuTests
         Menu.Back();
         Menu.Navigate(1);
         Menu.Activate();
-        yield return WaitForScene("V2_Entry");
+        yield return WaitForScene(NoctalCampaign.Entry);
         level = NoctalLevel.Instance;
         Assert.AreEqual(2,level.Room);
         Assert.IsTrue(level.player.GetComponent<TlamaniAbilities>().PumaUnlocked);

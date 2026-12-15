@@ -22,13 +22,21 @@ namespace Noctal
             if (gate != null) gate.SetActive(false);
             if (kind == TargetKind.Tenebris || kind == TargetKind.GalleryExit) NoctalLevel.Instance.Complete();
             if (kind == TargetKind.Shadow) gameObject.SetActive(false);
-            else { var glyph = GetComponent<NoctalGlyph>(); if (glyph != null) glyph.Tint(Color.cyan); }
+            else SetVisualColor(Color.cyan);
         }
         public void ResetTarget()
         {
             Activated = false; exposure = 0; lastLight = -10; gameObject.SetActive(true);
             if (gate != null) gate.SetActive(true);
-            GetComponent<NoctalGlyph>()?.Tint(Color.white);
+            SetVisualColor(Color.white);
+        }
+
+        private void SetVisualColor(Color color)
+        {
+            if (TryGetComponent(out SpriteRenderer sprite))
+                sprite.color = color;
+            else
+                GetComponent<NoctalGlyph>()?.Tint(color);
         }
     }
 }

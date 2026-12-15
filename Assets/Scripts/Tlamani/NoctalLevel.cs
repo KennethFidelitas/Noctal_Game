@@ -6,6 +6,10 @@ namespace Noctal
         public static NoctalLevel Instance { get; private set; }
         public TlamaniMotor player;
         public NoctalEnemy boss;
+        [SerializeField] private bool requiresJaguarClimb;
+        [SerializeField] private string nextScene;
+        [SerializeField] private Rect exitArea;
+        [SerializeField, Range(0f, 1f)] private float startingEnergy = 1f;
         public string[] roomNames = { "ENTRADA DEL TEMPLO", "GALERÍA DE LA LUZ", "SALA DE ENEMIGOS", "SANTUARIO CORROMPIDO", "CÁMARA DE TENEBRIS" };
         public float[] roomStarts = { 0, 20, 40, 62, 84 };
         public string[] roomHints = {
@@ -19,6 +23,8 @@ namespace Noctal
         private NoctalLightTarget[] lightTargets;
         private TlamaniAbilities abilities;
         private bool savedForm;
+        private bool changingLevel;
+        private NoctalPassage passage;
         public int Room { get; private set; }
         public bool BossDefeated { get; private set; }
         public bool Won { get; private set; }
@@ -34,20 +40,47 @@ namespace Noctal
         private void Start()
         {
             abilities = player.GetComponent<TlamaniAbilities>();
+            abilities.SetEnergyFraction(startingEnergy);
+            player.AlternateWallJumps = requiresJaguarClimb;
             NoctalMenu.EnsureLoaded();
             NoctalCampaign.Restore(this);
+            bool arrivedThroughPassage = NoctalCampaign.ArrivedThroughPassage(gameObject.scene.name);
+            if (arrivedThroughPassage || !string.IsNullOrEmpty(nextScene))
+                passage = NoctalPassage.Create(arrivedThroughPassage);
+            if (abilities.PumaUnlocked)
+                foreach (var pickup in pickups)
+                    if (pickup.kind == NoctalPickup.PickupKind.Anima) pickup.HideCollectedAnima();
         }
         internal void RestoreRoom(int room, bool unlocked)
         {
             Room = Mathf.Clamp(room, 0, roomStarts.Length - 1);
-            if (unlocked) abilities.UnlockPuma();
+            // Older gallery saves can start beyond the first ascent without the pickup.
+            if (unlocked || (requiresJaguarClimb && Room >= 2) || gameObject.scene.name == NoctalCampaign.Enemies)
+                abilities.UnlockPuma(false);
             savedForm = unlocked;
             if (Room > 0) player.RespawnAt(RoomStart);
         }
         private Vector2 RoomStart => new Vector2(roomStarts[Room] + 1.5f, 1);
         private void Update()
         {
-            if (player == null || Paused || Won || player.GetComponent<TlamaniVitals>().IsDead) return;
+            if (player == null || changingLevel || Paused || Won || player.GetComponent<TlamaniVitals>().IsDead) return;
+            Vector2 position = player.transform.position;
+            if (passage != null)
+            {
+                bool canExit = !string.IsNullOrEmpty(nextScene) && (!requiresJaguarClimb || abilities.PumaUnlocked);
+                bool nearPassage = canExit && position.y >= exitArea.yMin - .15f && position.y < exitArea.yMax;
+                float darkness = nearPassage ? Mathf.InverseLerp(exitArea.xMin - 5f, exitArea.xMax, position.x) * .85f : 0f;
+                passage.UpdateShade(darkness);
+                if (canExit && exitArea.Contains(position))
+                {
+                    changingLevel = true;
+                    player.ClearInput();
+                    player.GetComponent<TlamaniKeyboard>().enabled = false;
+                    abilities.CancelActions();
+                    StartCoroutine(passage.Close(() => NoctalCampaign.EnterLevel(nextScene, abilities.PumaUnlocked)));
+                    return;
+                }
+            }
             int previous = Room;
             Room = 0; for (int i = 1; i < roomStarts.Length; i++) if (player.transform.position.x >= roomStarts[i]) Room = i;
             if ((gameObject.scene.name == NoctalCampaign.Entry || NoctalCampaign.SkipTitle) &&
@@ -64,7 +97,7 @@ namespace Noctal
         }
         public void TogglePause()
         {
-            if (Won) return;
+            if (Won || changingLevel) return;
             NoctalAudio.Play(Paused ? "Select" : "Pause");
             Paused = !Paused; Time.timeScale = Paused ? 0 : 1;
             // Sin interpolación durante la pausa, la imagen conserva la posición
@@ -102,7 +135,7 @@ namespace Noctal
             foreach (var enemy in enemies) enemy.ResetActor();
             foreach (var pickup in pickups) pickup.ResetPickup();
             foreach (var receiver in lightTargets) receiver.ResetTarget();
-            player.GetComponent<TlamaniVitals>().Restore(); player.GetComponent<TlamaniAbilities>().ResetForRetry();
+            player.GetComponent<TlamaniVitals>().Restore(); abilities.ResetForRetry(startingEnergy);
             player.RespawnAt(RoomStart);
         }
         private void OnDestroy() { if (Instance == this) { Instance = null; Time.timeScale = 1; } }

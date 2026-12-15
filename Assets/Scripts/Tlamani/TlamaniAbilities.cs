@@ -20,6 +20,8 @@ namespace Noctal
         private TlamaniVitals vitals;
         private CapsuleCollider2D capsule;
         private Vector2 humanSize, humanOffset;
+        private readonly List<RaycastHit2D> lightHits = new List<RaycastHit2D>(16);
+        private ContactFilter2D lightFilter;
         private readonly Collider2D[] overlaps = new Collider2D[24];
         private readonly HashSet<NoctalEnemy> struck = new HashSet<NoctalEnemy>();
         private float attackRemaining, cooldown;
@@ -44,6 +46,7 @@ namespace Noctal
         {
             motor = GetComponent<TlamaniMotor>(); vitals = GetComponent<TlamaniVitals>();
             capsule = GetComponent<CapsuleCollider2D>(); humanSize = capsule.size; humanOffset = capsule.offset;
+            lightFilter.SetLayerMask(NoctalLayers.LightMask);
             Energy = maximumEnergy; vitals.Died += CancelActions;
             if (beam != null) beam.enabled = false;
             lightFx = GetComponent<TlamaniLightFx>();
@@ -63,15 +66,19 @@ namespace Noctal
         }
         public void SetLightHeld(bool held) => lightHeld = held;
         public void AddEnergy(float amount) => Energy = Mathf.Clamp(Energy + Mathf.Max(0, amount), 0, maximumEnergy);
-        public void UnlockPuma()
+        public bool TransformationAllowed => gameObject.scene.name != NoctalCampaign.Final;
+        public void UnlockPuma(bool announce = true)
         {
+            if (PumaUnlocked) return;
             PumaUnlocked = true;
+            if (!announce || !TransformationAllowed) return;
             Notify("ANIMA DESPERTADA  ·  Q: forma de jaguar. Sujétate contra una pared y salta para impulsarte.");
         }
         public bool TryTogglePuma()
         {
             if (vitals.IsDead || IsAttacking || Time.timeScale == 0) return false;
-            if (!PumaUnlocked) { Notify("Busca el altar de ánima en el Santuario Corrompido."); return false; }
+            if (!TransformationAllowed) return false;
+            if (!PumaUnlocked) { Notify("Busca el ánima del jaguar en la Galería de Luz."); return false; }
             if (IsPuma && Physics2D.OverlapCapsule((Vector2)transform.position + humanOffset + Vector2.up * 0.02f,
                 humanSize - Vector2.one * 0.04f, CapsuleDirection2D.Vertical, 0, NoctalLayers.WorldMask) != null)
             { Notify("No hay espacio para recuperar la forma humana."); return false; }
@@ -142,8 +149,9 @@ namespace Noctal
             BeamEnd = BeamOrigin + direction * lightRange; BeamHit = false;
             // Consultar desde el cuerpo evita que la punta atraviese una pared
             // cercana y emita luz al otro lado. El dibujo empieza en la punta.
-            var hits = Physics2D.RaycastAll(origin, direction, offset.x + lightRange, NoctalLayers.LightMask);
-            foreach (var hit in hits)
+            lightFilter.useTriggers = Physics2D.queriesHitTriggers;
+            Physics2D.Raycast(origin, direction, lightFilter, lightHits, offset.x + lightRange);
+            foreach (var hit in lightHits)
             {
                 if (hit.collider.transform.IsChildOf(transform)) continue;
                 var enemy = hit.collider.GetComponentInParent<NoctalEnemy>();
@@ -162,9 +170,13 @@ namespace Noctal
             struck.Clear(); if (beam != null) beam.enabled = false;
             if (lightFx != null) lightFx.Clear();
         }
-        public void ResetForRetry()
+        internal void SetEnergyFraction(float fraction) => Energy = maximumEnergy * Mathf.Clamp01(fraction);
+
+        public void ResetForRetry(float energyFraction = 1f)
         {
-            CancelActions(); Energy = maximumEnergy; SetForm(false);
+            CancelActions();
+            SetEnergyFraction(energyFraction);
+            SetForm(false);
         }
         private void OnDisable() => CancelActions();
     }

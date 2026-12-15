@@ -11,8 +11,13 @@ namespace Noctal
         private Material ownedMaterial;
         private Mesh ribbonMesh, quad;
         private MeshRenderer ribbon, source, impact;
-        private readonly MeshRenderer[] motes = new MeshRenderer[16];
+        private readonly MeshRenderer[] motes = new MeshRenderer[8];
         private MaterialPropertyBlock properties;
+        private bool motesVisible;
+        private static readonly int ModeId = Shader.PropertyToID("_Mode");
+        private static readonly int StrengthId = Shader.PropertyToID("_Strength");
+        private static readonly int LengthId = Shader.PropertyToID("_BeamLength");
+        private static readonly int ClockId = Shader.PropertyToID("_Clock");
         private readonly Vector3[] vertices = new Vector3[4];
         public bool BeamVisible => ribbon != null && ribbon.enabled;
         public Vector3 RenderOrigin { get; private set; }
@@ -39,6 +44,7 @@ namespace Noctal
             source = Part("Luz - punta de la espada", quad, material, 26);
             impact = Part("Luz - contacto", quad, material, 26);
             for (int i=0; i<motes.Length; i++) motes[i] = Part("Luz - chispa " + i, quad, material, 25);
+            motesVisible = true;
             Clear();
         }
         private MeshRenderer Part(string label, Mesh mesh, Material material, int order)
@@ -50,13 +56,15 @@ namespace Noctal
         }
         private void Appearance(MeshRenderer renderer, float mode, float strength, float length = 1)
         {
-            properties.Clear(); properties.SetFloat("_Mode", mode); properties.SetFloat("_Strength", strength);
-            properties.SetFloat("_BeamLength", length); properties.SetFloat("_Clock", Time.time);
+            properties.Clear(); properties.SetFloat(ModeId, mode); properties.SetFloat(StrengthId, strength);
+            properties.SetFloat(LengthId, length); properties.SetFloat(ClockId, Time.time);
             renderer.SetPropertyBlock(properties);
         }
         private void Flare(MeshRenderer renderer, Vector3 position, float size, float strength, float mode = 1)
         {
-            renderer.enabled = strength > .001f;
+            bool visible = strength > .001f;
+            if (renderer.enabled != visible) renderer.enabled = visible;
+            if (!visible) return;
             renderer.transform.position = position;
             renderer.transform.localScale = Vector3.one * size;
             Appearance(renderer, mode, strength);
@@ -88,21 +96,29 @@ namespace Noctal
                 Appearance(ribbon, 0, 1, length);
             }
             Vector3 endPoint = new Vector3(abilities.BeamEnd.x, RenderOrigin.y, transform.position.z);
-            Flare(impact, endPoint, .60f * pulse, active && abilities.BeamHit ? .85f : 0);
+            Flare(impact, endPoint, .60f * pulse, active && abilities.BeamHit ? .85f : 0, 3);
+            if (!ribbon.enabled)
+            {
+                HideMotes();
+                return;
+            }
+
+            motesVisible = true;
+            float pixelTime = Mathf.Floor(Time.time * 12f) / 12f;
             for (int i=0; i<motes.Length; i++)
             {
                 float seed = i * .618034f;
-                float along = Mathf.Repeat(Time.time * (.38f + (i % 3) * .12f) + seed, 1);
+                float along = Mathf.Repeat(pixelTime * (.38f + (i % 3) * .12f) + seed, 1);
                 float fade = Mathf.Sin(along * Mathf.PI);
-                float drift = Mathf.Sin(Time.time * 5 + i * 2.4f) * .10f;
+                float drift = Mathf.Sin(pixelTime * 5 + i * 2.4f) * .10f;
                 Vector3 position = Vector3.Lerp(RenderOrigin, endPoint, along) + Vector3.up * drift;
-                if (i >= 12 && abilities.BeamHit)
+                if (i >= motes.Length - 3 && abilities.BeamHit)
                 {
-                    float age = Mathf.Repeat(Time.time * 1.5f + seed, 1);
+                    float age = Mathf.Repeat(pixelTime * 1.5f + seed, 1);
                     position = endPoint + new Vector3(-motor.Facing * age * .32f, (i % 2 == 0 ? 1 : -1) * age * .30f);
                     fade = 1 - age;
                 }
-                Flare(motes[i], position, .045f + (i % 3) * .018f, ribbon.enabled ? fade * .75f : 0, 2);
+                Flare(motes[i], position, .045f + (i % 3) * .018f, fade * .75f, 2);
             }
         }
         public void Clear()
@@ -110,8 +126,16 @@ namespace Noctal
             if (ribbon != null) ribbon.enabled = false;
             if (source != null) source.enabled = false;
             if (impact != null) impact.enabled = false;
-            foreach (var mote in motes) if (mote != null) mote.enabled = false;
+            HideMotes();
         }
+
+        private void HideMotes()
+        {
+            if (!motesVisible) return;
+            foreach (var mote in motes) mote.enabled = false;
+            motesVisible = false;
+        }
+
         private void OnDisable() => Clear();
         private void OnDestroy()
         {

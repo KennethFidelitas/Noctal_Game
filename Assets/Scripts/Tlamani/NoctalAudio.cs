@@ -86,10 +86,10 @@ namespace Noctal
             switch (scene)
             {
                 case "MainMenu": case "Intro": case "GameOver": return "Moon";
-                case "Final_Boss": return "Eclipse";
+                case "Final_Boss": return level != null && level.boss != null && level.boss.IsPhaseTwo ? "Llanthu" : "Siege";
                 case "Enemies_Room": return "Hunt";
                 case "Galería_Luz": return "Light";
-                case "Mecanicas_Noctal": case "V2_Entry":
+                case "Mecanicas_Noctal": case NoctalCampaign.Entry:
                     if (level == null) break;
                     if (level.Room >= 4 && !level.BossDefeated) return "Eclipse";
                     if (level.Room == 2) return "Hunt";

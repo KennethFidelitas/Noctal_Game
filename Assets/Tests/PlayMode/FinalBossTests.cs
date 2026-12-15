@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Linq;
+using Stage = Noctal.LlanthuPhaseTwo.Stage;
 using Noctal;
 using NUnit.Framework;
 using UnityEngine;
@@ -19,7 +20,8 @@ public class FinalBossTests
     public IEnumerator Load()
     {
         Time.timeScale = 1;
-        yield return SceneManager.LoadSceneAsync("Final_Boss");
+        SceneManager.LoadScene("Final_Boss");
+        yield return null;
         yield return null;
         // Match the 1280 x 720 render target before the camera frames the arena.
         Camera.main.aspect = 16f / 9f;
@@ -32,6 +34,37 @@ public class FinalBossTests
         visual = actor.GetComponent<SpriteRenderer>();
         yield return new WaitForSeconds(.3f);
     }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    [UnityTest]
+    public IEnumerator AtajoReiniciaFaseDosSinIntroduccion()
+    {
+        var phase = actor.GetComponent<LlanthuPhaseTwo>();
+        yield return Until(() => actor.projectile.enabled);
+        phase.RestartPhaseTwoForTesting();
+        Assert.IsFalse(actor.projectile.enabled || visual.enabled);
+        Assert.AreEqual(Stage.Idle, phase.Current);
+        Assert.AreEqual(phase.blackTile, phase.wall.sprite);
+        Assert.IsTrue(phase.armor.enabled && phase.eye.enabled && !phase.core.enabled);
+        Assert.AreEqual(phase.idleEye, phase.eye.sprite);
+        yield return Until(() => phase.Current == Stage.Spikes);
+        Assert.AreEqual(1f, phase.healthBar.DisplayedHealth);
+        yield return new WaitForSeconds(1);
+        yield return Until(() => !vitals.IsInvulnerable);
+        Assert.IsTrue(vitals.TakeDamage(99));
+        yield return null;
+        Assert.IsTrue(vitals.IsDead);
+        phase.RestartPhaseTwoForTesting();
+        yield return null;
+        Assert.AreEqual(Stage.Idle, phase.Current);
+        Assert.AreEqual(vitals.MaximumHealth, vitals.Health);
+        Assert.AreEqual(boss.maximumHealth, boss.Health);
+        Assert.AreEqual(1f, Time.timeScale);
+        Assert.IsFalse(actor.transform.Find("Onda de picos").GetComponentsInChildren<SpriteRenderer>().Any(s => s.enabled));
+        level.Retry();
+        Assert.AreEqual(Stage.Dormant, phase.Current);
+    }
+#endif
 
     [UnityTest]
     public IEnumerator CamaraCubreLaArenaSinBordes()
@@ -113,7 +146,9 @@ public class FinalBossTests
         Assert.IsTrue(boss.ReceiveHit(boss.Health, player.transform.position));
         yield return null;
         Assert.AreEqual(0, bar.DisplayedHealth);
-        Assert.IsTrue(level.Won);
+        Assert.IsFalse(level.Won);
+        Assert.IsTrue(boss.IsPhaseTwo);
+        Assert.IsFalse(visual.enabled);
         level.Retry();
         yield return null;
         Assert.IsFalse(level.Won);
@@ -182,5 +217,113 @@ public class FinalBossTests
         Assert.IsFalse(spikes.Any(s => s.enabled));
         Assert.IsFalse(boss.IsExposed);
         Assert.AreEqual(vitals.MaximumHealth, vitals.Health);
+    }
+
+    [UnityTest]
+    public IEnumerator SegundaFaseCompletaConLuzAereaYReintento()
+    {
+        foreach (var sound in new[] { "Siege", "Llanthu", "BossCrack", "BossRazor", "BossTremor", "BossPulse",
+            "BossRise", "BossShatter", "BossRuin", "BossOrb", "BossIris" })
+            Assert.IsNotNull(Resources.Load<AudioClip>("NoctalAudio/" + sound), sound);
+        var phase = actor.GetComponent<LlanthuPhaseTwo>();
+        Time.timeScale = 2;
+        var abilities = player.GetComponent<TlamaniAbilities>();
+        var bar = Object.FindObjectOfType<FinalBossHealthBar>();
+        var wall = phase.wall.sprite;
+        var fountain = phase.fountain.sprite;
+        Assert.IsTrue(wall.name.Contains("V2"));
+        yield return Until(() => boss.IsExposed, 8);
+        vitals.Restore();
+        Assert.IsTrue(boss.ReceiveHit(boss.Health, player.transform.position));
+        Assert.AreEqual(Stage.Fade, phase.Current);
+        Assert.IsFalse(level.Won);
+        yield return new WaitForSeconds(1f);
+        Assert.IsTrue(phase.background.color.a > 0 && phase.background.color.a < 1);
+        Assert.IsFalse(phase.armor.enabled || phase.eye.enabled || visual.enabled);
+        yield return Until(() => phase.Current == Stage.Eye);
+        Assert.IsTrue(phase.eye.enabled && !phase.armor.enabled);
+        Assert.AreEqual(phase.blackTile, phase.wall.sprite);
+        Assert.AreEqual(phase.darkFountain, phase.fountain.sprite);
+        yield return Until(() => phase.Current == Stage.Body);
+        Assert.IsTrue(phase.armor.enabled && bar.IsAppearing);
+        yield return Until(() => phase.Current == Stage.Idle);
+        yield return new WaitForSeconds(.25f);
+        Assert.AreEqual(boss.maximumHealth, boss.Health);
+        Assert.AreEqual(1, bar.DisplayedHealth);
+        Assert.AreEqual(phase.idleEye, phase.eye.sprite);
+        NoctalGddSceneTests.Capture("llanthu-fase-2");
+        yield return Until(() => phase.Current == Stage.Spikes);
+        yield return new WaitForSeconds(.94f);
+        var spikes = actor.transform.Find("Onda de picos").GetComponentsInChildren<SpriteRenderer>();
+        bool[] row = spikes.Select(s => s.enabled).ToArray();
+        Assert.AreEqual(10, row.Count(active => active));
+        NoctalGddSceneTests.Capture("llanthu-picos");
+        yield return new WaitForSeconds(.55f);
+        for (int i = 0; i < spikes.Length; i++) Assert.AreNotEqual(row[i], spikes[i].enabled);
+        boss.ExposeToLight(3);
+        AssertProtected();
+        vitals.Restore();
+        yield return Until(() => phase.Current == Stage.Shields, 6);
+        yield return new WaitForSeconds(.95f);
+        var pair = actor.GetComponentsInChildren<SpriteRenderer>()
+            .Where(s => s.enabled && actor.shield.Contains(s.sprite)).ToArray();
+        Assert.AreEqual(2, pair.Length);
+        Assert.AreNotEqual(pair[0].flipX, pair[1].flipX);
+        NoctalGddSceneTests.Capture("llanthu-escudos");
+        vitals.Restore();
+        yield return Until(() => phase.Current == Stage.Orbs, 6);
+        yield return new WaitForSeconds(.95f);
+        Assert.IsTrue(phase.LightWindow);
+        Assert.IsTrue(actor.GetComponentsInChildren<SpriteRenderer>().Any(s => s.enabled && s.sprite == phase.orb));
+        NoctalGddSceneTests.Capture("llanthu-esferas");
+        AssertProtected();
+        player.SetInput(0, true, false);
+        abilities.SetLightHeld(true);
+        yield return Until(() => phase.Current == Stage.Opening, 1f);
+        abilities.SetLightHeld(false);
+        AssertProtected();
+        yield return Until(() => boss.IsExposed);
+        Assert.IsTrue(phase.core.enabled && !phase.eye.enabled);
+        player.RespawnAt(new Vector2(boss.transform.position.x - 1.2f, .65f));
+        yield return new WaitForSeconds(.35f);
+        NoctalGddSceneTests.Capture("llanthu-vulnerable");
+        player.SetInput(0, true, false);
+        yield return new WaitForSeconds(.18f);
+        Assert.IsTrue(abilities.TryAttack());
+        yield return Until(() => phase.hurt.Contains(phase.core.sprite), .6f);
+        Assert.AreEqual(boss.maximumHealth - 1, boss.Health);
+        AssertProtected();
+        yield return Until(() => boss.IsExposed);
+        yield return Until(() => phase.Current == Stage.Recover, 6);
+        AssertProtected();
+        Assert.IsFalse(phase.core.enabled);
+        yield return Until(() => phase.Current == Stage.Idle);
+        Assert.AreEqual(phase.idleEye, phase.eye.sprite);
+        float deadline = Time.time + 16;
+        vitals.Restore();
+        while (!phase.LightWindow && Time.time < deadline)
+        {
+            vitals.Heal(5);
+            yield return new WaitForFixedUpdate();
+        }
+        boss.ExposeToLight(3);
+        yield return Until(() => boss.IsExposed);
+        Assert.IsTrue(boss.ReceiveHit(boss.Health, player.transform.position));
+        Assert.IsFalse(level.Won);
+        Assert.AreEqual(Stage.Death, phase.Current);
+        yield return new WaitForSeconds(.7f);
+        NoctalGddSceneTests.Capture("llanthu-muerte");
+        float timeout = Time.realtimeSinceStartup + 4;
+        while (!level.Won && Time.realtimeSinceStartup < timeout) yield return null;
+        Assert.IsTrue(level.Won);
+        Assert.IsTrue(level.BossDefeated);
+        Assert.IsFalse(phase.armor.enabled || phase.eye.enabled || phase.core.enabled);
+        level.Retry();
+        yield return null;
+        Assert.AreEqual(Stage.Dormant, phase.Current);
+        Assert.AreEqual(wall, phase.wall.sprite);
+        Assert.AreEqual(fountain, phase.fountain.sprite);
+        Assert.IsTrue(visual.enabled && phase.background.enabled);
+        Assert.IsFalse(boss.IsDead || boss.IsPhaseTwo || level.Won);
     }
 }

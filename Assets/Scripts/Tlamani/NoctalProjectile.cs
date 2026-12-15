@@ -6,11 +6,23 @@ namespace Noctal
         private Vector2 velocity;
         private float life = 4;
         private int damage;
-        public static void Launch(Vector2 from, Vector2 direction, float speed, int damage)
+        public static void Launch(Vector2 from, Vector2 direction, float speed, int damage, Sprite sprite = null)
         {
             var go = new GameObject("Onda de sombra"); go.transform.position = from;
-            var glyph = go.AddComponent<NoctalGlyph>(); glyph.shape = NoctalGlyph.Shape.Crystal; glyph.pixelSize = 0.04f; glyph.Rebuild();
-            glyph.Tint(new Color(1,0.25f,0.8f));
+            if (sprite != null)
+            {
+                var art = go.AddComponent<SpriteRenderer>();
+                art.sprite = sprite;
+                art.sortingOrder = 14;
+            }
+            else
+            {
+                var glyph = go.AddComponent<NoctalGlyph>();
+                glyph.shape = NoctalGlyph.Shape.Crystal;
+                glyph.pixelSize = .04f;
+                glyph.Rebuild();
+                glyph.Tint(new Color(1, .25f, .8f));
+            }
             var shot = go.AddComponent<NoctalProjectile>(); shot.velocity = direction.normalized * speed; shot.damage = damage;
         }
         private void FixedUpdate()

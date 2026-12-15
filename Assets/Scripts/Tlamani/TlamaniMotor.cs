@@ -34,6 +34,8 @@ namespace Noctal
         public bool CanCling { get; set; }
         public bool IsWallSliding { get; private set; }
         private float wallPushRemaining;
+        internal bool AlternateWallJumps { get; set; }
+        private int lastWallSide;
         private const float Skin = 0.015f;
         public bool IsGrounded { get; private set; }
         public bool IsDashing => dashActive;
@@ -87,6 +89,7 @@ namespace Noctal
             IsWallSliding = false;
             wallPushRemaining = CanCling ? Mathf.Max(0f, wallPushRemaining - dt) : 0f;
             IsGrounded = CheckGround();
+            if (IsGrounded) lastWallSide = 0;
             if (!IsGrounded) airTime += dt;
             else
             {
@@ -142,8 +145,9 @@ namespace Noctal
                     for (int i = 0; i < count; i++)
                     {
                         if (hits[i].normal.x * side > -.85f) continue;
-                        if (jumpRemaining > 0f)
+                        if (jumpRemaining > 0f && (!AlternateWallJumps || lastWallSide != side))
                         {
+                            lastWallSide = side;
                             Facing = -side;
                             velocity.x = Facing * speed * MoveMultiplier;
                             velocity.y = jumpSpeed * JumpMultiplier;
@@ -184,6 +188,7 @@ namespace Noctal
         public void RespawnAt(Vector2 position)
         {
             ClearInput();
+            lastWallSide = 0;
             wallPushRemaining = 0f; IsWallSliding = false;
             dashRemaining = cooldownRemaining = coyoteRemaining = 0f;
             dashActive = false;
@@ -200,6 +205,7 @@ namespace Noctal
         private void OnDisable()
         {
             ClearInput();
+            lastWallSide = 0;
             wallPushRemaining = 0f; IsWallSliding = false;
             dashRemaining = cooldownRemaining = coyoteRemaining = 0f;
             dashActive = false;

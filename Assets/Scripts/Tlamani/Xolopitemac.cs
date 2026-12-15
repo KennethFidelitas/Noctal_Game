@@ -45,6 +45,7 @@ namespace Noctal
             capsule.offset = Vector2.up * .68f;
             jumpNext = false;
             landed = 0;
+            visual.enabled = true;
             visual.flipX = false;
             Enter(Action.Idle, idle);
         }
@@ -95,7 +96,8 @@ namespace Noctal
             elapsed += dt;
             var bounds = player.GetComponent<Collider2D>().bounds;
             UpdateShots(player, bounds, dt);
-            UpdateWave(player, bounds, dt);
+            if (enemy.IsPhaseTwo) return;
+            UpdateWave(bounds, dt);
             float playerX = bounds.center.x;
             switch (action)
             {
@@ -141,7 +143,7 @@ namespace Noctal
                         shot.flipX = visual.flipX;
                         shot.sprite = shield[0];
                         shot.transform.localPosition = Vector3.up * .58f;
-                        NoctalAudio.Play("Shot", .48f);
+                        NoctalAudio.Play("BossRazor", .8f);
                         shot.enabled = true;
                     }
                     if (elapsed >= .5f + (Shots - 1) * ShotInterval + .65f) Exhaust(true);
@@ -152,7 +154,7 @@ namespace Noctal
                     float to = Mathf.Lerp(origin, destination, (landed + 1f) / Jumps);
                     if (frame >= 8 && !impacted)
                     {
-                        NoctalAudio.Play("Quake");
+                        NoctalAudio.Play("BossTremor", .85f);
                         impacted = true;
                         waveAge = 0;
                         waveCenter = 1 + Mathf.RoundToInt((to - westPile.position.x) / spikes[0].bounds.size.x);
@@ -202,7 +204,7 @@ namespace Noctal
         {
             visual.flipX = destination > origin;
             impacted = false;
-            NoctalAudio.Play("Warning", .4f);
+            NoctalAudio.Play("BossPulse", .64f);
             Enter(Action.Jump, jump);
         }
 
@@ -240,24 +242,57 @@ namespace Noctal
             }
         }
 
-        private void UpdateWave(TlamaniVitals player, Bounds bounds, float dt)
+        internal void StopFirstPhase()
+        {
+            visual.enabled = false;
+            foreach (var shot in shots) shot.enabled = false;
+            foreach (var spike in wave) spike.enabled = false;
+            waveAge = float.PositiveInfinity;
+        }
+
+        internal void FirePair(int pair)
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                var shot = shots[2 * pair + side];
+                shot.flipX = side == 0;
+                shot.sprite = shield[0];
+                shot.transform.position = (side == 0 ? westPile : eastPile).position + Vector3.up * .58f;
+                shot.enabled = true;
+            }
+        }
+
+        internal void AlternateSpikes(Bounds bounds, float age, float interval, int count)
+        {
+            // Two tiles per group give Tlamani a full body width between spikes.
+            for (int i = 0; i < wave.Length; i++)
+            {
+                int group = i / 2 % 2;
+                int pulse = group + 2 * Mathf.FloorToInt((age / interval - group) / 2);
+                float local = age - pulse * interval;
+                DrawSpike(i, pulse >= 0 && pulse < count ? local : -1, bounds);
+            }
+        }
+
+        private void DrawSpike(int i, float age, Bounds bounds)
+        {
+            var spike = wave[i];
+            int frame = age < .16f ? 0 : 1 + (int)((age - .16f) / .055f);
+            spike.enabled = age >= 0 && frame < spikes.Length;
+            if (!spike.enabled) return;
+            spike.sprite = spikes[frame];
+            float x = spike.transform.localPosition.x;
+            if (SpikeHeight[frame] > 0 && bounds.min.y < SpikeHeight[frame] / 24f &&
+                Mathf.Abs(bounds.center.x - x) < bounds.extents.x + spikes[0].bounds.size.x * .32f)
+                enemy.target.TakeDamage(1);
+        }
+
+        private void UpdateWave(Bounds bounds, float dt)
         {
             if (float.IsPositiveInfinity(waveAge)) return;
             waveAge += dt;
-            float spacing = spikes[0].bounds.size.x;
             for (int i = 0; i < wave.Length; i++)
-            {
-                float age = waveAge - Mathf.Abs(i - waveCenter) * SpikeStep;
-                var spike = wave[i];
-                int frame = age < .16f ? 0 : 1 + (int)((age - .16f) / .055f);
-                spike.enabled = age >= 0 && frame < spikes.Length;
-                if (!spike.enabled) continue;
-                spike.sprite = spikes[frame];
-                float x = spike.transform.localPosition.x;
-                if (SpikeHeight[frame] > 0 && bounds.min.y < SpikeHeight[frame] / 24f &&
-                    Mathf.Abs(bounds.center.x - x) < bounds.extents.x + spacing * .32f)
-                    player.TakeDamage(1);
-            }
+                DrawSpike(i, waveAge - Mathf.Abs(i - waveCenter) * SpikeStep, bounds);
             if (waveAge > wave.Length * SpikeStep + .65f) waveAge = float.PositiveInfinity;
         }
     }

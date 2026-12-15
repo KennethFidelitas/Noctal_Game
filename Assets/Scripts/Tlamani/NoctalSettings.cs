@@ -9,6 +9,7 @@ namespace Noctal
         public static float Effects { get; private set; }
         public static float Brightness { get; private set; }
         static readonly List<Vector2Int> sizes = new List<Vector2Int>();
+        public static bool Fullscreen { get; private set; }
         static int index;
         public static string ResolutionLabel => $"{sizes[index].x} x {sizes[index].y}";
 
@@ -18,6 +19,7 @@ namespace Noctal
             Music = Mathf.Clamp01(PlayerPrefs.GetFloat("Noctal.Music", 1));
             Effects = Mathf.Clamp01(PlayerPrefs.GetFloat("Noctal.Effects", 1));
             Brightness = Mathf.Clamp01(PlayerPrefs.GetFloat("Noctal.Brightness", .5f));
+            Fullscreen = PlayerPrefs.GetInt("Noctal.Fullscreen", Screen.fullScreen ? 1 : 0) != 0;
             sizes.Clear();
             var desktop = Screen.currentResolution;
             foreach (var r in Screen.resolutions)
@@ -35,13 +37,13 @@ namespace Noctal
             sizes.Sort((a,b) => a.x == b.x ? a.y.CompareTo(b.y) : a.x.CompareTo(b.x));
             index = sizes.IndexOf(new Vector2Int(PlayerPrefs.GetInt("Noctal.Width"), PlayerPrefs.GetInt("Noctal.Height")));
             if (index < 0) index = sizes.IndexOf(current);
-            else ApplyResolution();
+            if (PlayerPrefs.HasKey("Noctal.Width") || PlayerPrefs.HasKey("Noctal.Fullscreen")) ApplyResolution();
         }
 
         static void ApplyResolution()
         {
             var size = sizes[index];
-            Screen.SetResolution(size.x, size.y, Screen.fullScreenMode);
+            Screen.SetResolution(size.x, size.y, Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
         }
 
         public static void Adjust(int row, int direction)
@@ -58,6 +60,11 @@ namespace Noctal
                     ApplyResolution();
                     break;
                 case 3: PlayerPrefs.SetFloat("Noctal.Brightness", Brightness = Mathf.Clamp01(Brightness + delta)); break;
+                case 4:
+                    Fullscreen = !Fullscreen;
+                    PlayerPrefs.SetInt("Noctal.Fullscreen", Fullscreen ? 1 : 0);
+                    ApplyResolution();
+                    break;
             }
         }
     }

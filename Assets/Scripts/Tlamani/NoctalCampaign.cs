@@ -5,15 +5,37 @@ namespace Noctal
 {
     public static class NoctalCampaign
     {
-        public const string Entry = "V2_Entry";
+        public const string Entry = "Entrada_Templo";
+        public const string Gallery = "Galería_Luz";
+        public const string Enemies = "Enemies_Room";
+        public const string Final = "Final_Boss";
         const string SceneKey = "Noctal.Scene", RoomKey = "Noctal.Room", FormKey = "Noctal.Anima";
-        static string SavedScene => PlayerPrefs.GetString(SceneKey, Entry);
+        static string SavedScene
+        {
+            get
+            {
+                string scene = PlayerPrefs.GetString(SceneKey, Entry);
+                return scene == "V2_Entry" ? Entry : scene;
+            }
+        }
         public static bool HasSave => PlayerPrefs.HasKey(RoomKey) && Application.CanStreamedLevelBeLoaded(SavedScene);
         static bool restoring;
+        static string passageDestination;
         public static bool SkipTitle { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() { restoring = SkipTitle = false; }
+        static void Reset()
+        {
+            restoring = SkipTitle = false;
+            passageDestination = null;
+        }
+
+        internal static bool ArrivedThroughPassage(string scene)
+        {
+            if (scene != passageDestination) return false;
+            passageDestination = null;
+            return true;
+        }
 
         public static void StartGame(bool resume)
         {
@@ -23,6 +45,15 @@ namespace Noctal
             if (!resume) Save(Entry, 0, false);
             Time.timeScale = 1;
             SceneManager.LoadScene(resume ? SavedScene : Entry);
+        }
+
+        public static void EnterLevel(string scene, bool unlocked)
+        {
+            passageDestination = scene;
+            Save(scene, 0, unlocked);
+            restoring = true;
+            SkipTitle = true;
+            SceneManager.LoadSceneAsync(scene);
         }
 
         public static void ReturnToMenu()

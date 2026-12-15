@@ -5,13 +5,16 @@ namespace Noctal
     [RequireComponent(typeof(Rigidbody2D), typeof(CapsuleCollider2D))]
     public sealed class NoctalEnemy : MonoBehaviour
     {
-        public enum EnemyKind { Apasanka, Pilpintu, Guerrero, Nawi, Llanthu, Xolopitemac }
+        public enum EnemyKind { Apasanka, Pilpintu, Guerrero, Nawi, Llanthu, Xolopitemac, Lagartija }
         public enum EnemyState { Patrol, Telegraph, Attack, Recover, Dead }
         public EnemyKind kind;
         public int maximumHealth = 3;
         public float alertRange = 6, patrolRadius = 2;
         public TlamaniVitals target;
         public LineRenderer aim;
+        public Sprite projectileSprite;
+        [SerializeField] private Sprite laserSprite;
+        private SpriteRenderer laser;
         public TextMesh label;
         [Tooltip("Permite suspender la IA sin ocultar el estado visual del enemigo.")]
         public bool behaviorEnabled = true;
@@ -19,6 +22,7 @@ namespace Noctal
         private CapsuleCollider2D shape;
         private NoctalGlyph glyph;
         private Xolopitemac finalBoss;
+        private LlanthuPhaseTwo secondPhase;
         private Vector2 home, lockedTarget;
         private float stateRemaining, exposedUntil;
         private int facing = -1, attackNumber;
@@ -26,16 +30,20 @@ namespace Noctal
         public int Health { get; private set; }
         public EnemyState State { get; private set; }
         public bool IsDead => State == EnemyState.Dead;
-        public bool IsExposed => finalBoss != null ? finalBoss.IsVulnerable : Time.time < exposedUntil;
-        public bool IsPhaseTwo => kind == EnemyKind.Llanthu && Health <= maximumHealth / 2;
+        public bool IsExposed => secondPhase != null && secondPhase.Active ? secondPhase.Exposed : finalBoss != null ? finalBoss.IsVulnerable : Time.time < exposedUntil;
+        public bool IsPhaseTwo => secondPhase != null ? secondPhase.Active : kind == EnemyKind.Llanthu && Health <= maximumHealth / 2;
         public int Facing => facing;
         public bool Guarding => !IsExposed && (kind == EnemyKind.Xolopitemac || kind == EnemyKind.Llanthu || (kind == EnemyKind.Guerrero && State == EnemyState.Patrol));
-        public string DisplayName => kind == EnemyKind.Xolopitemac ? "XOLOPITEMAC" : kind == EnemyKind.Apasanka ? "APASANKA" : kind == EnemyKind.Pilpintu ? "PILPINTU" :
+        public string DisplayName => kind == EnemyKind.Lagartija ? "LAGARTIJA" : kind == EnemyKind.Xolopitemac ? "XOLOPITEMAC" : kind == EnemyKind.Apasanka ? "APASANKA" : kind == EnemyKind.Pilpintu ? "PILPINTU" :
             kind == EnemyKind.Guerrero ? "GUERRERO CORRUPTO" : kind == EnemyKind.Nawi ? "ÑAWI" : "LLANTHU";
         private void Awake()
         {
             body = GetComponent<Rigidbody2D>(); shape = GetComponent<CapsuleCollider2D>(); glyph = GetComponentInChildren<NoctalGlyph>();
-            if (kind == EnemyKind.Xolopitemac) finalBoss = GetComponent<Xolopitemac>();
+            if (kind == EnemyKind.Xolopitemac)
+            {
+                finalBoss = GetComponent<Xolopitemac>();
+                secondPhase = GetComponent<LlanthuPhaseTwo>();
+            }
             home = transform.position; initialized = true;
             body.freezeRotation = true; body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             body.gravityScale = kind == EnemyKind.Pilpintu || kind == EnemyKind.Nawi ? 0 : 3;
@@ -43,7 +51,13 @@ namespace Noctal
             ResetActor();
         }
         private void Start() { if (target == null) target = FindObjectOfType<TlamaniVitals>(); }
-        public void ExposeToLight(float seconds) { if (!IsDead && finalBoss == null) exposedUntil = Time.time + Mathf.Max(0, seconds); }
+        internal void RefillPhase() => Health = maximumHealth;
+        public void ExposeToLight(float seconds)
+        {
+            if (IsDead) return;
+            if (secondPhase != null && secondPhase.Active && seconds > 0) secondPhase.Illuminate();
+            else if (finalBoss == null) exposedUntil = Time.time + Mathf.Max(0, seconds);
+        }
         public bool ReceiveHit(int damage, Vector2 source)
         {
             if (IsDead || damage <= 0) return false;
@@ -54,7 +68,22 @@ namespace Noctal
                 return false;
             }
             Health = Mathf.Max(0, Health - damage);
-            NoctalAudio.Play(Health == 0 ? "Fallen" : "Hit");
+            if (secondPhase != null)
+            {
+                if (Health > 0) NoctalAudio.Play("BossCrack", .9f);
+                if (secondPhase.Active)
+                {
+                    if (Health == 0) State = EnemyState.Dead;
+                    secondPhase.Hit();
+                    return true;
+                }
+                if (Health == 0)
+                {
+                    secondPhase.TransformBoss();
+                    return true;
+                }
+            }
+            else NoctalAudio.Play(Health == 0 ? "Fallen" : "Hit");
             if (finalBoss != null && Health > 0) finalBoss.PlayHurt();
             if (Health == 0)
             {
@@ -67,9 +96,11 @@ namespace Noctal
         public void ResetActor()
         {
             if (!initialized) return;
+            if (laser != null) laser.enabled = false;
             Health = maximumHealth; State = EnemyState.Patrol; stateRemaining = 0; exposedUntil = -1; attackNumber = 0;
             body.simulated = true; shape.enabled = true; body.position = home; body.velocity = Vector2.zero; facing = -1;
             foreach (var renderer in GetComponentsInChildren<Renderer>()) renderer.enabled = true;
+            if (secondPhase != null) secondPhase.ResetPhase(this);
             if (finalBoss != null) finalBoss.ResetFight();
             if (aim != null) aim.enabled = false;
         }
@@ -168,8 +199,13 @@ namespace Noctal
         }
         private void BeginAttack()
         {
-            NoctalAudio.Play(kind == EnemyKind.Nawi || kind == EnemyKind.Llanthu ? "Shot" : "Lunge", .46f);
+            NoctalAudio.Play(kind == EnemyKind.Nawi || kind == EnemyKind.Lagartija || kind == EnemyKind.Llanthu ? "Shot" : "Lunge", .46f);
             State = EnemyState.Attack; stateRemaining = .38f; attackNumber++;
+            if (kind == EnemyKind.Lagartija)
+            {
+                Vector2 mouth = body.position + new Vector2(facing * .25f, .12f);
+                NoctalProjectile.Launch(mouth, lockedTarget - mouth, 6f, 1, projectileSprite);
+            }
             if (kind == EnemyKind.Nawi)
             {
                 DrawAim(new Color(1,.15f,.5f), .12f);
@@ -195,11 +231,29 @@ namespace Noctal
             if (aim == null) return;
             Vector2 direction = (lockedTarget - body.position).normalized;
             var hit = Physics2D.Raycast(body.position, direction, alertRange, NoctalLayers.WorldMask | (1 << NoctalLayers.Player));
+            Vector2 end = hit.collider != null ? hit.point : body.position + direction * alertRange;
+            if (State == EnemyState.Attack && laserSprite != null)
+            {
+                aim.enabled = false;
+                if (laser == null)
+                {
+                    laser = new GameObject("Láser del ojo").AddComponent<SpriteRenderer>();
+                    laser.transform.SetParent(transform, false);
+                    laser.sprite = laserSprite;
+                    laser.sortingOrder = aim.sortingOrder;
+                }
+                laser.enabled = true;
+                laser.transform.position = (body.position + end) * .5f;
+                laser.transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
+                laser.transform.localScale = new Vector3(Vector2.Distance(body.position, end) / laserSprite.bounds.size.x, 1f, 1f);
+                return;
+            }
             aim.enabled = true; aim.startColor = aim.endColor = color; aim.startWidth = aim.endWidth = width;
-            aim.SetPosition(0, body.position); aim.SetPosition(1, hit.collider != null ? hit.point : body.position + direction * alertRange);
+            aim.SetPosition(0, body.position); aim.SetPosition(1, end);
         }
         private void LateUpdate()
         {
+            if (laser != null && State != EnemyState.Attack) laser.enabled = false;
             if (IsDead) return;
             if (glyph != null)
             {
